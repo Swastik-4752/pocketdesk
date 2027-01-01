@@ -16,7 +16,7 @@ const LIVE = ['starting', 'working', 'waiting', 'idle'];
  *  - Panic: notify, stop every Claude session and command, stop dev-server sharing, unpair every device, lock the laptop.
  */
 export class Guard {
-  constructor({ auth, push, activity, sessions, tasks, share, lock, settings, whoisFn = defaultWhois, lockScreenFn = defaultLockScreen, now = Date.now }) {
+  constructor({ auth, push, activity, sessions, tasks, share, lock, settings, whoisFn = defaultWhois, lockScreenFn = lockScreen, now = Date.now }) {
     Object.assign(this, { auth, push, activity, sessions, tasks, share, lock, settings, whoisFn, lockScreenFn, now });
     this.unpairedSent = new Map(); // ip -> ms
     this.whoisCache = new Map(); // ip -> { at, info }
@@ -149,7 +149,7 @@ async function defaultWhois(ip) {
   };
 }
 
-function defaultLockScreen() {
+export function lockScreen() {
   if (process.platform !== 'win32') return Promise.reject(new Error('not Windows'));
   return execP('rundll32.exe', ['user32.dll,LockWorkStation'], { windowsHide: true });
 }

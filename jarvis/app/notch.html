@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    />
+    <title>Jarvis Notch</title>
+    <link rel="stylesheet" href="notch.css" />
+  </head>
+  <body>
+    <div id="island" class="mode-compact" data-empty="true">
+      <!-- Compact pill -->
+      <div class="layer compact">
+        <div class="slot left" id="c-left"></div>
+        <div class="c-text" id="c-text">Jarvis</div>
+        <div class="slot right" id="c-right"></div>
+      </div>
+
+      <!-- Lyrics of the song that plays, four lines, without hovering -->
+      <div class="layer lyrics">
+        <div class="lc-head" id="lc-head" hidden></div>
+        <div class="lc-list" id="lc-list"></div>
+        <div class="lc-song">
+          <div class="mini-art" id="lc-art"></div>
+          <div class="lc-name" id="lc-name"></div>
+          <div class="lc-time" id="lc-time"></div>
+          <button type="button" class="lc-play" id="lc-play" aria-label="Play or pause" title="Play or pause"></button>
+          <div class="lc-waves" id="lc-waves"></div>
+        </div>
+        <div class="lc-size" id="lc-size" title="Drag for a bigger size, or click"></div>
+      </div>
+
+      <!-- Transient alert (reply / done / error) -->
+      <div class="layer toast" id="toast"></div>
+
+      <!-- Expanded Dynamic Island panel -->
+      <div class="layer expanded">
+        <div class="expanded-inner" id="expanded"></div>
+      </div>
+    </div>
+    <script src="notch-ui.js"></script>
+  </body>
+</html>

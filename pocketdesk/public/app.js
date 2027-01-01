@@ -1,4 +1,11 @@
 // PocketDesk phone app. Plain JS, no build step. All text goes in through textContent (never innerHTML).
+import { viewJarvis } from './jarvis.js';
+import { viewLive } from './live.js';
+import { viewHome, viewFavourites, viewSearch, viewToday, viewLook } from './home.js';
+import { viewRoutines } from './routines.js';
+import { viewBackup, autoBackup } from './backup.js';
+import { canListen, keepListening, parseSpeech, speak, LANGS } from './voice.js';
+export { h, icon, fill, api, qs, ago, toast, fail, md, app, onLeave, shell, row, list, section, empty, iconBtn, tileBtn, menuSheet, withPin, enc, chip, loadPrompts, folderPicker, TABS, tabOrder };
 
 // ---------- tiny helpers ----------
 function h(tag, props, ...kids) {
@@ -23,6 +30,7 @@ function h(tag, props, ...kids) {
 
 /** Line icons (24×24, stroke = currentColor). Static path data only. */
 const ICONS = {
+  home: 'M4 11l8-6.500 8 6.500M6.500 9.500v9.500h11V9.500M10 19v-5h4v5',
   spark: 'M12 2.8v6.4M12 14.8v6.4M2.8 12h6.4M14.8 12h6.4M5.5 5.5l4.5 4.5M14 14l4.5 4.5M18.5 5.5L14 10M10 14l-4.5 4.5',
   swap: 'M7 4L4 7l3 3M4 7h13M17 14l3 3-3 3M20 17H7',
   folder: 'M3.5 7.5A2 2 0 0 1 5.5 5.5h3.6l2 2h7.4a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z',
@@ -36,6 +44,54 @@ const ICONS = {
   refresh: 'M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4.5H15',
   chevron: 'M9.5 6l6 6-6 6',
   lock: 'M7 11V8a5 5 0 0 1 10 0v3M5.5 11h13v9h-13z',
+  close: 'M6.5 6.5l11 11M17.5 6.5l-11 11',
+  file: 'M7 3.5h6.5L18 8v12.5H7zM13.5 3.5V8H18',
+  image: 'M4 5.5h16v13H4zM4 16l4.5-4.5 4 4 2.5-2.5 5 5M15.5 9.5h.01',
+  film: 'M4 5.5h16v13H4zM10 9.3v5.4l4.6-2.7z',
+  music: 'M9 17.5V6l10-2v11.5M9 17.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 15.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z',
+  upload: 'M12 15.5V4.5M7.5 9L12 4.5 16.5 9M4.5 15v4.5h15V15',
+  download: 'M12 4.5v11M7.5 11l4.5 4.5 4.5-4.5M4.5 15v4.5h15V15',
+  branch: 'M7 8.5v7M17 9.5c0 4-10 2.5-10 6M9 6.5a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM19 7.5a2 2 0 1 1-4 0 2 2 0 0 1 4 0zM9 17.5a2 2 0 1 1-4 0 2 2 0 0 1 4 0z',
+  clipboard: 'M9 5H6v15.5h12V5h-3M9 3.5h6v3.5H9z',
+  pin: 'M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11zM14.3 10a2.3 2.3 0 1 1-4.6 0 2.3 2.3 0 0 1 4.6 0z',
+  moon: 'M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z',
+  sun: 'M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0zM12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4',
+  power: 'M12 3.5v8M7 6.5a7.5 7.5 0 1 0 10 0',
+  bell: 'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4',
+  shield: 'M12 3.5l7 2.5v5.5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6zM9 12l2.2 2.2L15.2 10',
+  phone: 'M7.5 3.5h9v17h-9zM11 17.5h2',
+  clock: 'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0zM12 7.5V12l3 2',
+  play: 'M8 5.5v13l10.5-6.5z',
+  pause: 'M8.5 6v12M15.5 6v12',
+  prev: 'M18 6v12L9 12zM6 6v12',
+  next: 'M6 6v12l9-6zM18 6v12',
+  volume: 'M4.5 9.5v5h3.5l4.5 4v-13L8 9.5zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11',
+  volumelow: 'M6.5 9.5v5H10l4.5 4v-13L10 9.5zM18 10a3 3 0 0 1 0 4',
+  mute: 'M4.5 9.5v5h3.5l4.5 4v-13L8 9.5zM16.5 9.5l5 5M21.5 9.5l-5 5',
+  wifi: 'M3.5 9.5a12.5 12.5 0 0 1 17 0M6.5 13a8 8 0 0 1 11 0M9.5 16.3a3.7 3.7 0 0 1 5 0M12 19.5h.01',
+  bluetooth: 'M7 7.5l10 9-5 4v-17l5 4-10 9',
+  camera: 'M4 7.5h4l1.5-2.5h5L16 7.5h4v11.5H4zM15.3 13a3.3 3.3 0 1 1-6.6 0 3.3 3.3 0 0 1 6.6 0z',
+  window: 'M4 5.5h16v13H4zM4 9.5h16',
+  chat: 'M4.5 5.5h15v10.5H11l-4 3.5V16H4.5z',
+  brain: 'M7 4.5h10v15l-5-3.5-5 3.5z',
+  mail: 'M4 6h16v12H4zM4 7l8 6 8-6',
+  globe: 'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0zM4 12h16M12 4c2.5 2.5 3.5 5 3.5 8s-1 5.5-3.5 8c-2.5-2.5-3.5-5-3.5-8s1-5.5 3.5-8z',
+  news: 'M4.5 5.5h12v13h-12zM16.5 9.5h3v7a2 2 0 0 1-2 2M7.5 9h6M7.5 12h6M7.5 15h4',
+  trash: 'M5 7h14M9.5 7V4.5h5V7M7 7l1 12.5h8L17 7M10.5 10.5v5.5M13.5 10.5v5.5',
+  edit: 'M5 19l1-4L16 5l3 3L9 18zM14 7l3 3',
+  search: 'M16 10.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0zM14.5 14.5L19.5 19.5',
+  more: 'M6 12h.01M12 12h.01M18 12h.01',
+  check: 'M5.5 12.5l4 4 9-9.5',
+  bolt: 'M13 3.5L5.5 13.5H11l-.5 7L18.5 10.5H13z',
+  mic: 'M12 3.5a2.8 2.8 0 0 1 2.8 2.8v5a2.8 2.8 0 0 1-5.6 0v-5A2.8 2.8 0 0 1 12 3.5zM6 11.2a6 6 0 0 0 12 0M12 17.2v3.3',
+  stop: 'M7.5 7.5h9v9h-9z',
+  keyboard: 'M3.5 6.5h17v11h-17zM7 10h.01M10.3 10h.01M13.6 10h.01M17 10h.01M8 14h8',
+  mouse: 'M12 3.5a5 5 0 0 1 5 5v7a5 5 0 0 1-10 0v-7a5 5 0 0 1 5-5zM12 7v3',
+  touch: 'M9.5 12V5.8a1.6 1.6 0 0 1 3.2 0V11l4.3 1.2a2 2 0 0 1 1.4 2.3l-1 6H11l-4.6-5.4a1.5 1.5 0 0 1 2.2-2z',
+  hide: 'M4 4l16 16M9.9 5.7A9.8 9.8 0 0 1 12 5.5c5.5 0 9 6.5 9 6.5a16 16 0 0 1-2.7 3.4M6.3 7.5A16.500 16.500 0 0 0 3 12s3.500 6.500 9 6.500c1.500 0 2.900-.5 4.100-1.200M10 10a2.900 2.900 0 0 0 4 4',
+  target: 'M19 12a7 7 0 1 1-14 0 7 7 0 0 1 14 0zM12 2.8v4M12 17.2v4M2.8 12h4M17.2 12h4',
+  game: 'M7.5 7.5h9a4.5 4.5 0 0 1 4.4 5.4l-.7 3.2a2.2 2.2 0 0 1-3.9.8L14.8 15H9.2l-1.5 1.9a2.2 2.2 0 0 1-3.9-.8l-.7-3.2A4.5 4.5 0 0 1 7.5 7.5zM8.5 9.8v3M7 11.3h3M15 10.3h.01M16.8 12.2h.01',
+  expand: 'M4.5 9.5v-5h5M19.5 9.5v-5h-5M4.5 14.5v5h5M19.5 14.5v5h-5',
   suitcase: 'M9 7V5.5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5.5V7M4.5 7h15v12h-15zM9 7v12M15 7v12',
 };
 function icon(name, cls = '') {
@@ -212,6 +268,7 @@ function startApp() {
   app.travel = app.me.travel || null;
   connectHub();
   render();
+  setTimeout(() => autoBackup().catch(() => {}), 3000);
   // keep the Travel mode banner current (background call: does not count as activity for the PIN lock)
   setInterval(() => api('GET', '/api/travel', undefined, { auto: true }).then((t) => setTravel(t.active ? t : null)).catch(() => {}), 60_000);
 }
@@ -281,7 +338,7 @@ function showLock() {
       h('h2', { text: 'PocketDesk is locked' }),
       h('p', { class: 'small muted', text: 'Type your PIN. Claude and your commands keep running on the laptop while this is locked.' }),
       pin, btn,
-      h('button', { class: 'btn small danger', style: 'margin-top:18px', text: '🚨 Panic (lost phone? lock everything out)', onclick: panic }))));
+      h('button', { class: 'btn small danger', style: 'margin-top:18px', text: 'Panic (lost phone? lock everything out)', onclick: panic }))));
   setTimeout(() => pin.focus(), 50);
 }
 
@@ -298,7 +355,7 @@ function connectHub() {
       app.sessions = app.sessions.filter((s) => s.id !== msg.id);
     }
     updateBadge();
-    if (location.hash === '' || location.hash === '#/' || location.hash === '#/claude') renderListOnly();
+    renderListOnly();
   });
   es.addEventListener('open', () => refreshSessions());
   app.hub = es;
@@ -309,7 +366,7 @@ async function refreshSessions() {
     const r = await api('GET', '/api/sessions', undefined, { auto: true });
     app.sessions = r.sessions;
     updateBadge();
-    if (location.hash === '' || location.hash === '#/' || location.hash === '#/claude') renderListOnly();
+    renderListOnly();
   } catch {
     /* offline for a moment */
   }
@@ -326,56 +383,108 @@ function updateBadge() {
 }
 
 // ---------- shell + router ----------
-function shell({ title, back, actions, body, composer }) {
-  const tab = (href, ico, label, on, extra) => h('a', { href, class: on ? 'on' : '', 'aria-current': on ? 'page' : null },
+/** Pages that belong together sit under one tab, with this switch at the top. */
+const GROUPS = {
+  claude: [['#/claude', 'Chats'], ['#/pc', 'From PC'], ['#/usage', 'Usage']],
+  jarvis: [['#/jarvis', 'Chat'], ['#/jarvis/music', 'Music'], ['#/jarvis/pc', 'Controls'], ['#/jarvis/more', 'More']],
+  files: [['#/files', 'Browse'], ['#/p', 'Projects'], ['#/gallery', 'Photos']],
+};
+const TABS = { home: ['home', 'Home'], claude: ['spark', 'Claude'], jarvis: ['mic', 'Jarvis'], files: ['folder', 'Files'], laptop: ['laptop', 'Laptop'] };
+/** The tabs in the order picked on this phone. The first one is where the app opens. */
+function tabOrder() {
+  let mine = [];
+  try { mine = JSON.parse(localStorage.getItem('pd-tabs')) || []; } catch { /* broken or private mode */ }
+  return [...new Set([...(Array.isArray(mine) ? mine : []).filter((id) => Object.hasOwn(TABS, id)), ...Object.keys(TABS)])];
+}
+const TAB_OF = { search: 'home', today: 'home', routines: 'home', backup: 'home', favourites: 'home', new: 'claude', s: 'claude', pc: 'claude', usage: 'claude', prompts: 'claude', view: 'files', gallery: 'files', p: 'files', t: 'files', git: 'files' };
+function currentTab() {
+  const first = location.hash.slice(2).split(/[/?]/)[0] || tabOrder()[0];
+  return TAB_OF[first] || (Object.hasOwn(TABS, first) ? first : 'laptop');
+}
+
+/** seg: the address of the page in its tab's switch, for the main pages of a tab. */
+function shell({ title, back, actions, body, composer, seg }) {
+  const on = currentTab();
+  const tab = (id, ico, label, extra) => h('a', { href: `#/${id}`, class: on === id ? 'on' : '', 'aria-current': on === id ? 'page' : null },
     h('span', { class: 'ico' }, icon(ico), extra), h('span', { class: 'lbl', text: label }));
-  const r = location.hash || '#/claude';
   const tabs = h('nav', { class: 'tabs', 'aria-label': 'Sections' },
-    tab('#/claude', 'spark', 'Claude', r.startsWith('#/claude') || r.startsWith('#/s/') || r.startsWith('#/new'), h('span', { class: 'badge', id: 'claude-badge', style: 'display:none' })),
-    tab('#/pc', 'swap', 'From PC', r.startsWith('#/pc')),
-    tab('#/files', 'folder', 'Files', r.startsWith('#/files') || r.startsWith('#/view') || r.startsWith('#/gallery')),
-    tab('#/p', 'code', 'Project', r.startsWith('#/p') || r.startsWith('#/t/') || r.startsWith('#/git')),
-    tab('#/usage', 'chart', 'Usage', r.startsWith('#/usage')),
-    tab('#/laptop', 'laptop', 'Laptop', ['#/laptop', '#/travel', '#/screen', '#/clip', '#/send', '#/find', '#/activity'].some((p) => r.startsWith(p))),
-    app.me.kind === 'laptop' ? tab('#/setup', 'sliders', 'Setup', r.startsWith('#/setup')) : null,
-  );
+    tabOrder().map((id) => tab(id, ...TABS[id], id === 'claude' ? h('span', { class: 'badge', id: 'claude-badge', style: 'display:none' }) : null)));
   const top = h('header', { class: 'topbar' },
-    back ? h('button', { class: 'back', 'aria-label': 'Back', onclick: () => (typeof back === 'string' ? (location.hash = back) : history.back()) }, icon('back')) : h('span', { class: 'brand' }, icon('spark')),
-    h('h1', { text: title }),
-    actions || null,
-  );
+    h('div', { class: 'topline' },
+      back ? h('button', { class: 'back', 'aria-label': 'Back', onclick: () => (typeof back === 'string' ? (location.hash = back) : history.back()) }, icon('back')) : null,
+      h('h1', { text: title }),
+      actions || null),
+    seg ? h('nav', { class: 'seg', 'aria-label': title }, GROUPS[on].map(([href, label]) => h('a', { href, class: href === seg ? 'on' : '', 'aria-current': href === seg ? 'page' : null, text: label }))) : null);
   const root = h('div', { class: `shell${composer ? ' has-composer' : ''}` }, top, h('main', {}, travelBanner(), body), composer || null, tabs);
   document.getElementById('app').replaceChildren(root);
   updateBadge();
   return root;
 }
 
+/** One line of a list: icon, title, a short note, and what is at the right end. */
+function row({ ico, tone, title, sub, href, onclick, end, disabled }) {
+  const kids = [
+    ico ? h('span', { class: `lead${tone ? ` ${tone}` : ''}` }, icon(ico)) : null,
+    h('span', { class: 'grow' }, h('span', { class: 'row-title ellipsis', text: title }), sub ? h('span', { class: 'row-sub', text: sub }) : null),
+    end === undefined ? (href ? icon('chevron', 'chev') : null) : end,
+  ];
+  if (href) return h('a', { class: 'item', href, ...(/^https?:/.test(href) ? { target: '_blank', rel: 'noopener noreferrer' } : {}) }, kids);
+  return onclick ? h('button', { class: 'item', type: 'button', onclick, disabled }, kids) : h('div', { class: 'item' }, kids);
+}
+const list = (...rows) => h('div', { class: 'list' }, rows);
+const section = (text, end) => h('div', { class: 'section-title' }, h('span', { class: 'grow', text }), end);
+const empty = (ico, title, text, action) => h('div', { class: 'empty' }, icon(ico), h('strong', { text: title }), text ? h('p', { text }) : null, action);
+const iconBtn = (ico, label, onclick, cls = '') => h('button', { class: `icon-btn ${cls}`, type: 'button', 'aria-label': label, title: label, onclick }, icon(ico));
+const tileBtn = ({ ico, label, on, onclick, href, danger }) => h(href ? 'a' : 'button', { class: `quick${on ? ' on' : ''}${danger ? ' danger' : ''}`, href, type: href ? null : 'button', 'aria-pressed': on == null ? null : String(!!on), onclick }, icon(ico), h('span', { text: label }));
+
+/** A sheet of choices from the bottom of the screen: [{ ico, title, sub, run }] */
+function menuSheet(title, items) {
+  const ov = h('div', { class: 'overlay sheet', onclick: (e) => e.target === ov && ov.remove() },
+    h('div', { class: 'card dialog', role: 'dialog', 'aria-label': title },
+      h('div', { class: 'row sheet-head' }, h('h3', { class: 'grow ellipsis', text: title }), iconBtn('close', 'Close', () => ov.remove())),
+      list(...items.filter(Boolean).map((it) => row({ ...it, end: null, onclick: () => { ov.remove(); it.run(); } })))));
+  document.body.append(ov);
+}
+
 function render() {
   for (const fn of app.cleanup.splice(0)) fn();
-  const [pathPart, query = ''] = (location.hash.slice(1) || '/claude').split('?');
+  document.querySelectorAll('.overlay').forEach((o) => o.remove());
+  window.scrollTo(0, 0);
+  const [pathPart, query = ''] = (location.hash.length > 2 ? location.hash.slice(1) : `/${tabOrder()[0]}`).split('?');
   const [, a, b, ...rest] = pathPart.split('/');
   try {
-    if (a === 'claude' || a === '' || a == null) return viewClaude();
+    if (a === 'home') return viewHome();
+    if (a === 'favourites') return viewFavourites();
+    if (a === 'search') return viewSearch(new URLSearchParams(query));
+    if (a === 'today') return viewToday();
+    if (a === 'routines') return viewRoutines(b);
+    if (a === 'backup') return viewBackup();
+    if (a === 'look') return viewLook();
+    if (a === 'claude') return viewClaude();
     if (a === 'new') return viewNew(new URLSearchParams(query));
     if (a === 's') return viewSession(b);
+    if (a === 'pc') return b ? viewPcChat(b) : viewPc();
+    if (a === 'usage') return viewUsage();
+    if (a === 'prompts') return viewPrompts();
+    if (a === 'jarvis') return viewJarvis(b, rest.map(decodeURIComponent).join('/'));
     if (a === 'files') return viewFiles(b, rest.join('/'));
     if (a === 'view') return viewFile(b, `${rest.join('/')}?${query}`);
-    if (a === 'laptop') return viewLaptop();
-    if (a === 'travel') return viewTravel();
-    if (a === 'prompts') return viewPrompts();
-    if (a === 'screen') return viewScreen();
-    if (a === 'clip') return viewClip();
-    if (a === 'send') return viewSend(new URLSearchParams(query));
-    if (a === 'find') return viewFind();
-    if (a === 'pc') return b ? viewPcChat(b) : viewPc();
     if (a === 'gallery') return viewGallery(b, rest.join('/'));
     if (a === 'p') return viewProject(b, rest.join('/'));
     if (a === 't') return viewTask(b);
     if (a === 'git') return viewGit(b, rest.join('/'));
+    if (a === 'laptop') return viewLaptop();
+    if (a === 'travel') return viewTravel();
+    if (a === 'screen') return b === 'pictures' ? viewScreen() : viewLive(b === 'jarvis');
+    if (a === 'clip') return viewClip();
+    if (a === 'send') return viewSend(new URLSearchParams(query));
+    if (a === 'find') return viewFind();
     if (a === 'activity') return viewActivity();
-    if (a === 'usage') return viewUsage();
+    if (a === 'alerts') return viewAlerts();
+    if (a === 'security') return viewSecurity();
+    if (a === 'device') return viewDevice();
     if (a === 'setup' && app.me.kind === 'laptop') return viewSetup();
-    location.hash = '#/claude';
+    location.hash = `#/${tabOrder()[0]}`;
   } catch (e) {
     fail(e);
   }
@@ -415,21 +524,16 @@ function guessDeviceName() {
 
 // ---------- Claude: list ----------
 function viewClaude() {
-  const acc = app.me.account;
-  const body = h('div', { id: 'claude-list' });
   const chips = h('div');
-  loadPrompts().then((list) => fill(chips, promptChips(list)));
+  loadPrompts().then((l) => fill(chips, promptChips(l)));
   shell({
     title: 'Claude',
-    actions: h('a', { class: 'btn primary small', href: '#/new', icon: 'plus', text: 'New' }),
+    seg: '#/claude',
+    actions: h('a', { class: 'btn primary small', href: '#/new', icon: 'plus', text: 'New chat' }),
     body: [
-      h('div', { class: 'card row' },
-        h('div', { class: 'grow' },
-          h('div', { class: 'small muted', text: 'Running on account' }),
-          h('div', { class: 'ellipsis', text: acc ? acc.email || acc.name : 'Not picked yet' })),
-        acc ? null : h('span', { class: 'chip error', text: 'setup needed' })),
+      app.me.account ? null : h('div', { class: 'card warn-card', text: 'No Claude account is picked yet. Open PocketDesk on the laptop and go to Laptop → Setup.' }),
       chips,
-      body,
+      h('div', { id: 'claude-list' }),
     ],
   });
   renderListOnly();
@@ -437,21 +541,27 @@ function viewClaude() {
 }
 
 function renderListOnly() {
+  dispatchEvent(new Event('pd-sessions'));
   const box = document.getElementById('claude-list');
   if (!box) return;
   if (!app.sessions.length) {
-    box.replaceChildren(h('div', { class: 'empty' }, h('p', { text: 'No sessions yet.' }), h('a', { class: 'btn primary', href: '#/new', text: 'Start one' })));
+    fill(box, empty('spark', 'No chats yet', 'Start one here, or carry on a chat from the PC.',
+      h('div', { class: 'row' }, h('a', { class: 'btn primary', href: '#/new', text: 'New chat' }), h('a', { class: 'btn', href: '#/pc', text: 'From PC' }))));
     return;
   }
-  box.replaceChildren(...app.sessions.map((s) => h('a', { class: 'card session-card', href: `#/s/${s.id}` },
-    h('div', { class: 'row' },
-      h('div', { class: 'title grow ellipsis', text: s.title }),
-      s.pendingCount ? h('span', { class: 'badge', text: s.pendingCount }) : null,
-      chip(s.state)),
-    h('div', { class: 'small muted ellipsis', text: `${s.rootName}${s.rel ? ` / ${s.rel}` : ''} · ${ago(s.updatedAt)}` }),
-    h('div', { class: 'small muted ellipsis', text: `${s.account || s.profileId || ''}${s.model && s.model !== 'default' ? ` · ${s.model}` : ''}` }),
-    s.preview ? h('div', { class: 'preview', text: s.preview }) : null)));
+  const line = (s) => h('a', { class: 'item chat-item', href: `#/s/${s.id}` },
+    h('span', { class: 'grow' },
+      h('span', { class: 'row' }, h('span', { class: 'row-title grow ellipsis', text: s.title }), chip(s.state)),
+      s.preview ? h('span', { class: 'row-sub clamp', text: s.preview.replace(/[*`#]+/g, '') }) : null,
+      h('span', { class: 'row-sub ellipsis', text: `${s.rel ? s.rel.split('/').pop() : s.rootName} · ${ago(s.updatedAt)}` })));
+  const waiting = app.sessions.filter((s) => s.pendingCount);
+  const others = app.sessions.filter((s) => !s.pendingCount);
+  fill(box,
+    waiting.length ? [section('Needs your answer'), list(...waiting.map(line))] : null,
+    others.length ? [waiting.length ? section('Other chats') : null, list(...others.map(line))] : null);
 }
+
+const MODE_TEXT = { default: 'Ask me before changes', acceptEdits: 'Auto-accept file edits', plan: 'Plan first, no changes', auto: 'Auto (classifier decides)', bypassPermissions: 'Never ask (dangerous)' };
 
 // ---------- Claude: new session ----------
 async function viewNew(params) {
@@ -470,7 +580,7 @@ async function viewNew(params) {
       loadPicker();
     }
   } }))));
-  const saveAs = h('button', { class: 'btn small', type: 'button', text: '⚡ Save as a button', onclick: async () => {
+  const saveAs = h('button', { class: 'btn small', type: 'button', icon: 'bolt', text: 'Save as a button', onclick: async () => {
     if (!prompt.value.trim()) return toast('Write the prompt first', true);
     const name = window.prompt('Name for this button', prompt.value.trim().slice(0, 30));
     if (!name) return;
@@ -527,21 +637,20 @@ async function viewNew(params) {
       else loadModels();
     } catch (e) { fail(e); }
   })();
-  const MODE_TEXT = { default: 'Ask me before changes', acceptEdits: 'Auto-accept file edits', plan: 'Plan first, no changes', auto: 'Auto (classifier decides)', bypassPermissions: 'Never ask (dangerous)' };
   const mode = h('select', {}, app.me.options.modes.map((m) => h('option', { value: m, text: MODE_TEXT[m] || m })));
-  const where = h('div');
+  const where = h('span', { class: 'grow' });
   const picker = h('div', { class: 'list picker' });
   const start = h('button', { class: 'btn primary block', text: 'Start Claude' });
 
   async function loadPicker() {
-    where.replaceChildren(h('div', { class: 'small muted', text: 'Folder' }), h('div', { class: 'ellipsis', text: `${roots[st.root]?.name || '?'}${st.rel ? ` / ${st.rel}` : ''}` }));
+    where.replaceChildren(h('div', { class: 'ellipsis', text: `${roots[st.root]?.name || '?'}${st.rel ? ` / ${st.rel}` : ''}` }));
     picker.replaceChildren(h('div', { class: 'item muted', text: 'Loading…' }));
     try {
       const r = await api('GET', `/api/files/list?${qs({ root: st.root, path: st.rel })}`);
       const items = [];
-      if (st.rel) items.push(h('button', { class: 'item', onclick: () => { st.rel = st.rel.split('/').slice(0, -1).join('/'); loadPicker(); } }, h('span', { class: 'ico', text: '⬆' }), 'Up one folder'));
+      if (st.rel) items.push(h('button', { class: 'item', onclick: () => { st.rel = st.rel.split('/').slice(0, -1).join('/'); loadPicker(); } }, h('span', { class: 'lead' }, icon('back')), 'Up one folder'));
       for (const it of r.items.filter((x) => x.dir)) {
-        items.push(h('button', { class: 'item', onclick: () => { st.rel = [st.rel, it.name].filter(Boolean).join('/'); loadPicker(); } }, h('span', { class: 'ico', text: '📁' }), h('span', { class: 'grow ellipsis', text: it.name })));
+        items.push(h('button', { class: 'item', onclick: () => { st.rel = [st.rel, it.name].filter(Boolean).join('/'); loadPicker(); } }, h('span', { class: 'lead accent' }, icon('folder')), h('span', { class: 'grow ellipsis', text: it.name })));
       }
       if (!items.length) items.push(h('div', { class: 'item muted', text: 'No sub-folders' }));
       picker.replaceChildren(...items);
@@ -563,17 +672,19 @@ async function viewNew(params) {
 
   const rootSel = roots.length > 1 ? h('select', { onchange: (e) => { st.root = Number(e.target.value); st.rel = ''; loadPicker(); } }, roots.map((r) => h('option', { value: r.id, text: r.name, selected: r.id === st.root }))) : null;
   shell({
-    title: 'New session',
+    title: 'New chat',
     back: '#/claude',
     body: h('div', { class: 'stack' },
-      h('div', { class: 'card stack' }, where, rootSel, picker),
-      h('div', {}, h('label', { class: 'field', text: 'Task' }), saved, prompt),
-      h('div', { class: 'row wrap' }, pp.button, pp.input, h('span', { class: 'small muted grow', text: 'Add photos (whiteboard, error on a screen…)' }), saveAs),
+      prompt,
+      saved,
+      h('div', { class: 'row wrap' }, talkButton(prompt).button, pp.button, pp.input, h('span', { class: 'grow small muted', text: canListen ? 'Speak or add photos' : 'Add photos' }), saveAs),
       pp.strip,
-      h('div', {}, h('label', { class: 'field', text: 'Claude account' }), account),
-      h('div', { class: 'row' }, h('div', { class: 'grow' }, h('label', { class: 'field', text: 'Model' }), model), h('div', { class: 'grow' }, h('label', { class: 'field', text: 'Effort' }), effort)),
-      modelInfo,
-      h('div', {}, h('label', { class: 'field', text: 'Permissions' }), mode),
+      h('details', { class: 'fold', open: !st.rel }, h('summary', {}, icon('folder'), where), rootSel, picker),
+      h('details', { class: 'fold' }, h('summary', {}, icon('sliders'), h('span', { class: 'grow', text: 'Account, model and permissions' })),
+        h('div', {}, h('label', { class: 'field', text: 'Claude account' }), account),
+        h('div', { class: 'row' }, h('div', { class: 'grow' }, h('label', { class: 'field', text: 'Model' }), model), h('div', { class: 'grow' }, h('label', { class: 'field', text: 'Effort' }), effort)),
+        modelInfo,
+        h('div', {}, h('label', { class: 'field', text: 'Permissions' }), mode)),
       start),
   });
   loadPicker();
@@ -582,44 +693,49 @@ async function viewNew(params) {
 // ---------- Claude: one session ----------
 async function viewSession(id) {
   const chat = h('div', { class: 'chat' });
-  const head = h('div', { class: 'row wrap' });
+  const head = h('div', { class: 'row wrap session-head' });
   const input = h('textarea', { rows: 1, placeholder: 'Message Claude…' });
   const sendBtn = h('button', { class: 'btn primary send-btn', icon: 'send', 'aria-label': 'Send' });
   const photos = [];
   const pp = photoPicker(photos);
-  const quick = h('button', { class: 'btn small photo-btn', type: 'button', 'aria-label': 'Saved prompts', title: 'Saved prompts', text: '⚡', onclick: async () => {
+  const quick = h('button', { class: 'btn small photo-btn', type: 'button', 'aria-label': 'Saved prompts', title: 'Saved prompts', icon: 'bolt', onclick: async () => {
     const p = await pickSheet('Saved prompts', await loadPrompts(), (x) => [h('span', { class: 'grow' }, h('div', { text: x.name }), h('div', { class: 'small muted ellipsis', text: x.text }))]);
     if (!p) return;
     input.value = input.value.trim() ? `${input.value.trim()}\n${p.text}` : p.text;
     input.dispatchEvent(new Event('input'));
     input.focus();
   } });
-  const composer = h('div', { class: 'composer' }, pp.strip, h('div', { class: 'inner' }, pp.button, quick, pp.input, input, sendBtn));
+  const voice = talkButton(input, (text) => send(text));
+  const composer = h('div', { class: 'composer' }, pp.strip, h('div', { class: 'inner' }, pp.button, quick, pp.input, input, voice.button, sendBtn));
   const st = { session: app.sessions.find((s) => s.id === id) || null, last: 0, tools: new Map(), perms: new Map() };
 
-  const modeSel = h('select', { class: 'small', style: 'width:auto;min-height:36px;padding:4px 30px 4px 10px;font-size:14px', onchange: async (e) => {
+  const modeSel = h('select', { class: 'inline-select mode-select', 'aria-label': 'Permissions', onchange: async (e) => {
     try { await api('POST', `/api/sessions/${id}/mode`, { mode: e.target.value }); } catch (err) { fail(err); }
-  } }, app.me.options.modes.map((m) => h('option', { value: m, text: m })));
+  } }, app.me.options.modes.map((m) => h('option', { value: m, text: MODE_TEXT[m] || m })));
 
   function renderHead() {
     const s = st.session;
     if (!s) return;
     modeSel.value = s.permissionMode;
     const live = ['starting', 'working', 'waiting', 'idle'].includes(s.state);
-    const parts = [
-      h('div', { class: 'small muted ellipsis', style: 'flex-basis:100%', text: `📁 ${s.rootName}${s.rel ? ` / ${s.rel}` : ''}` }),
-      h('div', { class: 'small muted ellipsis', style: 'flex-basis:100%', text: `👤 ${s.account || s.profileId || '?'} · ${s.model || 'default'}${s.effort ? ` · ${s.effort} effort` : ''}` }),
-      s.origin === 'phone' || s.origin === 'hook' ? h('div', { class: 'small muted', style: 'flex-basis:100%', text: `⇄ Moved here from the laptop${s.origin === 'hook' ? ' ("switch to phone")' : ''}. To go back, run /resume in Claude Code on the laptop.` }) : null,
-      !live ? h('button', { class: 'btn small', text: '👤 Account', title: 'Continue this session on another Claude account', onclick: () => pickAccount(s) }) : null,
-      chip(s.state),
-      h('span', { class: 'grow' }),
-      modeSel,
-      ['working', 'waiting', 'starting'].includes(s.state) ? h('button', { class: 'btn small danger', text: 'Stop', onclick: () => api('POST', `/api/sessions/${id}/interrupt`).catch(fail) }) : null,
-      live ? h('button', { class: 'btn small', text: 'Close', title: 'End the Claude process (you can continue later)', onclick: () => api('POST', `/api/sessions/${id}/close`).catch(fail) }) : null,
-      !live ? h('button', { class: 'btn small danger', text: 'Delete', onclick: async () => {
+    const working = ['working', 'waiting', 'starting'].includes(s.state);
+    const about = () => menuSheet(s.title, [
+      ...voice.options(),
+      { ico: 'folder', title: s.rel || s.rootName, sub: 'Open the folder', run: () => app.me.roots[s.rootId] && (location.hash = `#/files/${s.rootId}/${enc(s.rel || '')}`) },
+      { ico: 'spark', title: s.account || s.profileId || '?', sub: `${s.model || 'default'}${s.effort ? ` · ${s.effort} effort` : ''}${live ? '' : ' · tap to change account'}`, run: () => (live ? toast('Pause the chat first to change its account') : pickAccount(s)) },
+      live ? { ico: 'pause', title: 'Pause this chat', sub: 'Ends the process. A new message starts it again.', run: () => api('POST', `/api/sessions/${id}/close`).catch(fail) } : null,
+      !live ? { ico: 'trash', title: 'Delete from PocketDesk', sub: 'The history file stays on the laptop', run: async () => {
         if (!confirm('Remove this session from PocketDesk? (Claude\'s own history file stays on the laptop.)')) return;
         try { await api('DELETE', `/api/sessions/${id}`); location.hash = '#/claude'; } catch (err) { fail(err); }
-      } }) : null,
+      } } : null,
+    ]);
+    const parts = [
+      chip(s.state),
+      modeSel,
+      h('span', { class: 'grow' }),
+      working ? h('button', { class: 'btn small danger', icon: 'stop', text: 'Stop', onclick: () => api('POST', `/api/sessions/${id}/interrupt`).catch(fail) }) : null,
+      iconBtn('more', 'More', about),
+      s.origin === 'phone' || s.origin === 'hook' ? h('div', { class: 'small muted full', text: 'Moved here from the laptop. To go back, run /resume there.' }) : null,
     ];
     head.replaceChildren(...parts.filter(Boolean));
     document.querySelector('.topbar h1').textContent = s.title;
@@ -637,22 +753,27 @@ async function viewSession(id) {
   }
 
   const nearBottom = () => window.innerHeight + window.scrollY >= document.body.scrollHeight - 160;
+  let ready = false; // the history is shown, not read aloud
   function add(ev) {
     if (ev.seq <= st.last) return;
     st.last = ev.seq;
     const stick = nearBottom();
     const node = renderEvent(ev, st, id);
+    if (ready && ev.t === 'text') voice.say(ev.text);
+    if (ready && ev.t === 'perm') voice.say(ev.kind === 'question' ? 'Claude has a question for you.' : ev.kind === 'plan' ? 'Claude has a plan. Please look at it.' : 'Claude needs your permission.');
     if (node) chat.append(node);
     if (stick) requestAnimationFrame(() => window.scrollTo(0, document.body.scrollHeight));
   }
 
-  async function send() {
-    const text = input.value;
+  /** spoken: what was just said. It is sent as it is, and stays in the box when sending fails. */
+  async function send(spoken) {
+    const text = typeof spoken === 'string' ? spoken : input.value;
     if (!text.trim() && !photos.length) return;
+    voice.quiet();
     sendBtn.disabled = true;
     try {
       await api('POST', `/api/sessions/${id}/send`, { text, images: photos.length ? photos.map(({ mediaType, data }) => ({ mediaType, data })) : undefined });
-      input.value = '';
+      if (input.value.trim() === text.trim()) input.value = '';
       input.style.height = '';
       photos.length = 0;
       pp.redraw();
@@ -662,18 +783,19 @@ async function viewSession(id) {
       sendBtn.disabled = false;
     }
   }
-  sendBtn.onclick = send;
+  sendBtn.onclick = () => send();
   input.addEventListener('input', () => {
     input.style.height = 'auto';
     input.style.height = `${Math.min(input.scrollHeight, 160)}px`;
   });
 
-  shell({ title: st.session?.title || 'Session', back: '#/claude', body: [h('div', { class: 'card' }, head), chat], composer });
+  shell({ title: st.session?.title || 'Session', back: '#/claude', body: [head, chat], composer });
   try {
     const r = await api('GET', `/api/sessions/${id}`);
     st.session = r.session;
     renderHead();
     r.events.forEach(add);
+    ready = true;
     window.scrollTo(0, document.body.scrollHeight);
   } catch (e) {
     fail(e);
@@ -704,6 +826,80 @@ async function viewSession(id) {
     es.close();
     app.hub?.removeEventListener('hub', onHub);
   });
+}
+
+/**
+ * The microphone of a message box. Tapped once it keeps listening; a pause of about two seconds hands over what was
+ * said to onText. Without onText the words are only added to the box. Uses the phone browser's own speech recognition.
+ */
+function talkButton(input, onText) {
+  const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  const set = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private mode */ } };
+  const canSpeak = 'speechSynthesis' in window;
+  let aloud = canSpeak && get('pd-claude-aloud') === '1';
+  let hearing = null;
+  let kept = '';
+  const button = h('button', { class: 'btn round-btn mic', type: 'button', icon: 'mic', 'aria-label': 'Speak', hidden: !canListen });
+  const show = (text) => {
+    input.value = [kept, text].filter(Boolean).join(' ');
+    input.dispatchEvent(new Event('input'));
+  };
+  const off = (keep) => {
+    const was = hearing;
+    hearing = null;
+    was?.stop(keep);
+    button.classList.remove('on');
+    button.setAttribute('aria-label', 'Speak');
+  };
+  button.onclick = () => {
+    if (hearing) return off(true);
+    window.speechSynthesis?.cancel();
+    button.classList.add('on');
+    button.setAttribute('aria-label', 'Stop listening');
+    kept = input.value.trim();
+    let bare = true; // nothing said yet: leave a typed text alone
+    hearing = keepListening({ lang: LANGS.some(([v]) => v === get('pd-jarvis-lang')) ? get('pd-jarvis-lang') : LANGS[0][0], gap: 2000, quietMs: 60_000,
+      onInterim: (t) => {
+        if (!t && bare) return;
+        bare = false;
+        show(t);
+      },
+      onText: (text) => {
+        if (parseSpeech(text)[0]?.stop) {
+          show('');
+          return off();
+        }
+        show(text);
+        if (onText) {
+          kept = '';
+          onText(input.value);
+        } else kept = input.value;
+        bare = true;
+      },
+      onEnd: (problem) => {
+        off();
+        if (button.isConnected) toast(problem || 'Stopped listening: nothing was said for a while.', !!problem);
+      } });
+  };
+  onLeave(() => {
+    off();
+    window.speechSynthesis?.cancel();
+  });
+  return {
+    button,
+    quiet: () => window.speechSynthesis?.cancel(),
+    say: (text) => {
+      if (!aloud || app.locked) return;
+      speak(text);
+      hearing?.hush();
+    },
+    options: () => [canSpeak ? { ico: aloud ? 'mute' : 'volume', title: aloud ? 'Stop reading answers aloud' : 'Read answers aloud', sub: aloud ? null : 'On this phone', run: () => {
+      aloud = !aloud;
+      set('pd-claude-aloud', aloud ? '1' : '0');
+      if (!aloud) speechSynthesis.cancel();
+      toast(aloud ? 'Answers are read aloud' : 'Answers are silent');
+    } } : null],
+  };
 }
 
 function renderEvent(ev, st, id) {
@@ -830,34 +1026,46 @@ function renderPerm(ev, st, id) {
 async function viewFiles(rootStr, relEnc) {
   const roots = app.me.roots;
   if (!roots.length) {
-    shell({ title: 'Files', body: h('div', { class: 'empty', text: 'No folders are shared. Add one to config.json on the laptop.' }) });
+    shell({ title: 'Files', seg: '#/files', body: empty('folder', 'No folders are shared', 'Add one to config.json on the laptop.') });
     return;
   }
   const root = rootStr == null || rootStr === '' ? 0 : Number(rootStr);
   const rel = relEnc ? dec(relEnc) : '';
   const listBox = h('div', { class: 'list' }, h('div', { class: 'item muted', text: 'Loading…' }));
-  const upload = h('input', { type: 'file', multiple: true, style: 'display:none' });
+  const upload = h('input', { type: 'file', multiple: true, hidden: true });
   const toFolder = (p) => `#/files/${root}/${enc(p)}`;
+  let items = [];
+  let hidden = 0;
+  const find = h('input', { type: 'search', placeholder: 'Find in this folder', 'aria-label': 'Find in this folder', oninput: () => draw() });
 
   const crumbs = h('div', { class: 'crumbs' }, h('a', { href: `#/files/${root}/`, text: roots[root]?.name || '?' }));
   rel.split('/').filter(Boolean).reduce((acc, part) => {
     const p = [acc, part].filter(Boolean).join('/');
-    crumbs.append(h('span', { text: '/' }), h('a', { href: toFolder(p), text: part }));
+    crumbs.append(icon('chevron'), h('a', { href: toFolder(p), text: part }));
     return p;
   }, '');
 
+  function draw() {
+    const words = find.value.trim().toLowerCase();
+    const shown = words ? items.filter((it) => it.name.toLowerCase().includes(words)) : items;
+    fill(listBox,
+      shown.map((it) => {
+        const p = enc([rel, it.name].filter(Boolean).join('/'));
+        const [ico, tone] = it.dir ? ['folder', 'accent'] : fileIcon(it.name);
+        return row({ ico, tone, title: it.name, sub: it.dir ? null : `${size(it.size)} · ${ago(it.mtime)}`, href: it.dir ? `#/files/${root}/${p}` : `#/view/${root}/${p}` });
+      }),
+      shown.length ? null : h('div', { class: 'item muted', text: words ? 'Nothing with that name here' : 'This folder is empty' }),
+      hidden && !words ? h('div', { class: 'item small muted', text: `${hidden} hidden (private or build folders)` }) : null);
+  }
   async function load() {
     try {
       const r = await api('GET', `/api/files/list?${qs({ root, path: rel })}`);
-      const rows = r.items.map((it) => h('a', { class: 'item', href: it.dir ? toFolder([rel, it.name].filter(Boolean).join('/')) : `#/view/${root}/${enc([rel, it.name].filter(Boolean).join('/'))}` },
-        h('span', { class: 'ico', text: it.dir ? '📁' : fileIcon(it.name) }),
-        h('span', { class: 'grow ellipsis', text: it.name }),
-        h('span', { class: 'small muted', text: it.dir ? '' : size(it.size) })));
-      if (!rows.length) rows.push(h('div', { class: 'item muted', text: 'Empty folder' }));
-      if (r.hidden) rows.push(h('div', { class: 'item small muted', text: `${r.hidden} hidden (blocked or build folders)` }));
-      listBox.replaceChildren(...rows);
+      ({ items } = r);
+      hidden = r.hidden;
+      find.hidden = items.length < 9;
+      draw();
     } catch (e) {
-      listBox.replaceChildren(h('div', { class: 'item', text: e.message }));
+      fill(listBox, h('div', { class: 'item', text: e.message }));
     }
   }
 
@@ -879,7 +1087,6 @@ async function viewFiles(rootStr, relEnc) {
     upload.value = '';
     load();
   };
-
   const newFile = async () => {
     const name = prompt('New file name');
     if (!name) return;
@@ -897,38 +1104,41 @@ async function viewFiles(rootStr, relEnc) {
       load();
     } catch (e) { fail(e); }
   };
+  const here = rel ? rel.split('/').pop() : roots[root]?.name || '?';
 
-  const rootSel = roots.length > 1 ? h('select', { onchange: (e) => (location.hash = `#/files/${e.target.value}/`) }, roots.map((r) => h('option', { value: r.id, text: r.name, selected: r.id === root }))) : null;
   shell({
-    title: 'Files',
+    title: rel ? here : 'Files',
+    seg: rel ? null : '#/files',
     back: rel ? toFolder(rel.split('/').slice(0, -1).join('/')) : null,
+    actions: h('button', { class: 'btn primary small', icon: 'plus', text: 'Add', onclick: () => menuSheet(here, [
+      { ico: 'upload', title: 'Upload from this phone', run: () => upload.click() },
+      { ico: 'folder', title: 'New folder', run: newFolder },
+      { ico: 'file', title: 'New file', run: newFile },
+      { ico: 'spark', title: 'Start Claude here', run: () => (location.hash = `#/new?${qs({ root, path: rel })}`) },
+      { ico: 'code', title: 'Open as a project', sub: 'Run commands and use Git', run: () => (location.hash = `#/p/${root}/${enc(rel)}`) },
+      { ico: 'image', title: 'Show as photos', run: () => (location.hash = `#/gallery/${root}/${enc(rel)}`) },
+    ]) }),
     body: [
-      rootSel ? h('div', { style: 'margin-bottom:10px' }, rootSel) : null,
-      crumbs,
-      h('div', { class: 'row wrap', style: 'margin-bottom:10px' },
-        h('button', { class: 'btn small', text: '⬆ Upload', onclick: () => upload.click() }),
-        h('button', { class: 'btn small', text: '+ File', onclick: newFile }),
-        h('button', { class: 'btn small', text: '+ Folder', onclick: newFolder }),
-        h('a', { class: 'btn small', href: `#/new?${qs({ root, path: rel })}`, text: '✳ Claude here' }),
-        h('a', { class: 'btn small', href: `#/p/${root}/${enc(rel)}`, text: '🛠 Run / Git' }),
-        h('a', { class: 'btn small', href: `#/gallery/${root}/${enc(rel)}`, text: '🖼 Gallery' })),
-      !rel ? h('a', { class: 'card row link-card', href: '#/gallery' }, h('span', { class: 'grow', text: '🖼 Photos & videos on the laptop' }), h('span', { text: '›' })) : null,
+      !rel && roots.length > 1 ? h('div', { class: 'chips' }, roots.map((r) => h('a', { class: `chip-link${r.id === root ? ' on' : ''}`, href: `#/files/${r.id}/`, text: r.name }))) : null,
+      rel ? crumbs : null,
+      find,
       upload,
       listBox,
     ],
   });
+  find.hidden = true;
+  crumbs.scrollLeft = crumbs.scrollWidth;
   load();
 }
 
+/** [icon, colour] for a file name */
 function fileIcon(name) {
   const ext = name.split('.').pop().toLowerCase();
-  if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'avif', 'heic', 'heif'].includes(ext)) return '🖼';
-  if (VID_EXT.includes(ext)) return '🎬';
-  if (['mp3', 'm4a', 'wav', 'ogg', 'flac', 'aac'].includes(ext)) return '🎵';
-  if (['pdf'].includes(ext)) return '📕';
-  if (['md', 'txt'].includes(ext)) return '📝';
-  if (['zip', '7z', 'rar'].includes(ext)) return '🗜';
-  return '📄';
+  if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'avif', 'heic', 'heif'].includes(ext)) return ['image', 'ok'];
+  if (VID_EXT.includes(ext)) return ['film', 'info'];
+  if (['mp3', 'm4a', 'wav', 'ogg', 'flac', 'aac'].includes(ext)) return ['music', 'info'];
+  if (['js', 'ts', 'jsx', 'tsx', 'py', 'java', 'html', 'css', 'json', 'c', 'cpp', 'cs', 'go', 'rs', 'sh', 'ps1', 'sql', 'xml', 'yml', 'yaml'].includes(ext)) return ['code', ''];
+  return ['file', ext === 'pdf' ? 'bad' : ''];
 }
 
 async function viewFile(rootStr, relEncAndQuery) {
@@ -951,9 +1161,12 @@ async function viewFile(rootStr, relEncAndQuery) {
     box.replaceChildren(h('div', { class: 'card', text: e.message }));
     return;
   }
-  const ask = h('a', { class: 'btn small', href: `#/new?${qs({ root, path: parent, prompt: `Look at ${name}: ` })}`, text: '✳ Ask Claude' });
-  const inGallery = h('a', { class: 'btn small', href: `#/gallery/${root}/${enc(parent)}`, text: '🖼 Gallery' });
-  const download = h('a', { class: 'btn small', href: dlUrl, text: '⬇ Download' });
+  const ask = h('button', { class: 'btn small', icon: 'more', 'aria-label': 'More', onclick: () => menuSheet(name, [
+    { ico: 'spark', title: 'Ask Claude about it', run: () => (location.hash = `#/new?${qs({ root, path: parent, prompt: `Look at ${name}: ` })}`) },
+    { ico: 'mic', title: 'Give it to Jarvis', sub: 'For the next task, such as an upload', run: () => api('POST', '/api/jarvis/file', { root, path: rel }).then((r) => toast(r.said || 'Jarvis has it')).catch(fail) },
+  ]) });
+  const inGallery = h('a', { class: 'btn small', href: `#/gallery/${root}/${enc(parent)}`, icon: 'image', text: 'Photos' });
+  const download = h('a', { class: 'btn small', href: dlUrl, icon: 'download', text: 'Download' });
   const ext = name.split('.').pop().toLowerCase();
 
   if (file.text == null) {
@@ -973,7 +1186,7 @@ async function viewFile(rootStr, relEncAndQuery) {
     const pre = h('pre', { class: `viewer${wrap ? ' wrap' : ''}` }, h('code', { text: file.text }));
     box.replaceChildren(h('div', { class: 'small muted', style: 'margin-bottom:6px', text: `${size(file.size)} · changed ${ago(file.mtime)}` }), pre);
     actions.replaceChildren(
-      h('button', { class: 'btn small primary', text: '✎ Edit', onclick: showEdit }),
+      h('button', { class: 'btn small primary', icon: 'edit', text: 'Edit', onclick: showEdit }),
       h('button', { class: 'btn small', text: wrap ? 'No wrap' : 'Wrap', onclick: () => { wrap = !wrap; showView(); } }),
       download, ask);
   };
@@ -1006,54 +1219,53 @@ async function viewFile(rootStr, relEncAndQuery) {
 
 // ---------- Laptop ----------
 async function viewLaptop() {
-  const box = h('div', {}, h('div', { class: 'muted', text: 'Loading…' }));
-  const pushCard = h('div', { class: 'card stack' });
-  const alertsCard = h('div', { class: 'card stack' }, h('div', { class: 'small muted', text: 'Loading…' }));
-  const securityCard = h('div', { class: 'card stack' }, h('div', { class: 'small muted', text: 'Loading…' }));
-  shell({ title: 'Laptop', actions: h('button', { class: 'btn small', icon: 'refresh', 'aria-label': 'Refresh', onclick: () => load() }), body: [
-    h('a', { class: 'card row link-card', href: '#/travel' }, h('span', { class: 'grow' }, h('strong', { text: '🧳 Travel mode' }),
-      h('div', { class: 'small muted', text: app.travel?.active ? 'On now. Tap to see it, add time or end it.' : 'Lid closed in a bag: Claude keeps working, everything else pauses, the CPU runs cool.' })), h('span', { text: '›' })),
-    box,
-    h('div', { class: 'section-title', text: 'Control the laptop' }),
-    h('div', { class: 'list' },
-      h('a', { class: 'item', href: '#/screen' }, h('span', { class: 'ico', text: '🖥' }), h('span', { class: 'grow' }, h('div', { text: 'See the screen' }), h('div', { class: 'small muted', text: 'Live view only, asks for the PIN' })), icon('chevron', 'chev')),
-      h('a', { class: 'item', href: '#/clip' }, h('span', { class: 'ico', text: '📋' }), h('span', { class: 'grow' }, h('div', { text: 'Clipboard' }), h('div', { class: 'small muted', text: 'Copy on one, paste on the other' })), icon('chevron', 'chev')),
-      h('a', { class: 'item', href: '#/send' }, h('span', { class: 'ico', text: '📤' }), h('span', { class: 'grow' }, h('div', { text: 'Send to laptop' }), h('div', { class: 'small muted', text: 'Files, photos, links, notes (also from the Share menu)' })), icon('chevron', 'chev')),
-      h('a', { class: 'item', href: '#/find' }, h('span', { class: 'ico', text: '📍' }), h('span', { class: 'grow' }, h('div', { text: 'Find my laptop' }), h('div', { class: 'small muted', text: 'Make it ring, see its Wi-Fi' })), icon('chevron', 'chev'))),
-    h('div', { class: 'section-title', text: 'Alerts on the phone' }), alertsCard,
-    h('div', { class: 'section-title', text: 'Security' }), securityCard,
-    h('a', { class: 'card row link-card', href: '#/activity' }, h('span', { class: 'grow', text: '📜 Activity log: everything done through PocketDesk' }), h('span', { text: '›' })),
-    h('div', { class: 'section-title', text: 'This device' }), pushCard] });
-  renderAlertsCard(alertsCard);
-  renderSecurityCard(securityCard);
+  const stats = h('div', { class: 'stats' });
+  const powerBox = h('div');
+  const note = h('div', { class: 'small muted foot' });
+  const [travelOn, onLaptop] = [app.travel?.active, app.me.kind === 'laptop'];
+  shell({ title: 'Laptop', actions: iconBtn('refresh', 'Refresh', () => load()), body: [
+    stats,
+    h('div', { class: 'quick-grid' },
+      tileBtn({ ico: 'laptop', label: 'Screen', href: '#/screen' }),
+      tileBtn({ ico: 'clipboard', label: 'Clipboard', href: '#/clip' }),
+      tileBtn({ ico: 'upload', label: 'Send', href: '#/send' }),
+      tileBtn({ ico: 'pin', label: 'Find', href: '#/find' })),
+    section('Power'),
+    powerBox,
+    h('div', { class: 'quick-grid' },
+      tileBtn({ ico: 'lock', label: 'Lock', onclick: () => power('lock') }),
+      tileBtn({ ico: 'moon', label: 'Sleep', onclick: () => confirm('Put the laptop to sleep? You cannot wake it from the phone. Claude stops until the lid is opened.') && power('sleep') }),
+      tileBtn({ ico: 'refresh', label: 'Restart', danger: true, onclick: () => confirm('Restart the laptop in 1 minute?\n\nClaude sessions and commands stop, unsaved work in other apps can be lost, and PocketDesk only comes back after someone signs in to Windows on the laptop. You can cancel during that minute.') && power('restart') }),
+      tileBtn({ ico: 'power', label: 'Shut down', danger: true, onclick: () => confirm('Shut the laptop down in 1 minute?\n\nEverything stops and the phone cannot turn it back on. You can cancel during that minute.') && power('shutdown') })),
+    section('More'),
+    list(
+      row({ ico: 'suitcase', title: 'Travel mode', sub: travelOn ? 'On now' : 'Keep Claude working with the lid closed', href: '#/travel' }),
+      row({ ico: 'bell', title: 'Alerts', sub: 'Battery, heat, Claude is done', href: '#/alerts' }),
+      row({ ico: 'shield', title: 'Security', sub: app.me.lock?.pinSet ? 'PIN is on' : 'No PIN set', href: '#/security' }),
+      row({ ico: 'sun', title: 'Look', sub: 'Theme, colour and tab order', href: '#/look' }),
+      row({ ico: 'phone', title: 'This device', sub: 'Notifications and pairing', href: '#/device' }),
+      row({ ico: 'clock', title: 'Activity log', sub: 'Everything done from PocketDesk', href: '#/activity' }),
+      onLaptop ? row({ ico: 'sliders', title: 'Setup', sub: 'Account, Tailscale, pairing code', href: '#/setup' }) : null),
+    note] });
 
   async function load() {
     try {
       const [s, pw] = await Promise.all([api('GET', '/api/status', undefined, { auto: true }), api('GET', '/api/power', undefined, { auto: true }).catch(() => ({}))]);
       const b = s.battery;
-      const up = s.uptimeSec;
-      const stat = (v, l) => h('div', { class: 'stat' }, h('div', { class: 'v', text: v }), h('div', { class: 'l', text: l }));
-      fill(box, 
-        h('div', { class: 'stat-grid' },
-          stat(b ? `${b.percent}%` : '—', b ? (b.pluggedIn ? 'battery · plugged in' : 'battery · ON BATTERY') : 'battery'),
-          stat(`${Math.floor(up / 3600)}h ${Math.floor((up % 3600) / 60)}m`, 'awake for'),
-          s.temperatureC != null ? stat(`${Math.round(s.temperatureC)}°C`, 'temperature sensor') : null,
-          stat(String(s.claudeProcesses ?? '—'), 'Claude processes'),
-          stat(`${Math.round((s.memory.totalMb - s.memory.freeMb) / 1024 * 10) / 10} / ${Math.round(s.memory.totalMb / 1024)} GB`, 'memory used'),
-          ...s.disks.map((d) => stat(`${d.freeGb} GB`, `free on ${d.drive}`))),
-        b && !b.pluggedIn ? h('div', { class: 'card', style: 'margin-top:10px;color:var(--warn)', text: 'The laptop is on battery. If the lid is closed it may sleep, and everything stops.' }) : null,
-        h('div', { class: 'section-title', text: 'Power' }),
+      const usedGb = (s.memory.totalMb - s.memory.freeMb) / 1024;
+      const stat = (v, l, pct, bad) => h('div', { class: 'stat' }, h('div', { class: 'l', text: l }), h('div', { class: 'v', text: v }),
+        pct == null ? null : h('div', { class: 'meter' }, h('div', { class: `fill${bad ? ' bad' : ''}`, style: `width:${Math.max(0, Math.min(100, pct))}%` })));
+      fill(stats,
+        stat(b ? `${b.percent}%` : '—', b ? (b.pluggedIn ? 'Battery · charging' : 'Battery') : 'Battery', b?.percent, b && !b.pluggedIn && b.percent <= 20),
+        stat(`${usedGb.toFixed(1)} GB`, `Memory of ${Math.round(s.memory.totalMb / 1024)} GB`, (1 - s.memory.freeMb / s.memory.totalMb) * 100, s.memory.freeMb / s.memory.totalMb < 0.08),
+        s.disks.slice(0, 2).map((d) => stat(`${d.freeGb} GB`, `Free on ${d.drive.slice(0, 2)}`)));
+      fill(powerBox,
+        b && !b.pluggedIn ? h('div', { class: 'card warn-card small', text: 'On battery. If the lid is closed it may sleep, and everything stops.' }) : null,
         pw.pending ? h('div', { class: 'card warn-card row' }, h('span', { class: 'grow', text: `${pw.pending.action === 'restart' ? 'Restart' : 'Shutdown'} in ${Math.max(0, Math.round((pw.pending.at - Date.now()) / 1000))} s` }),
-          h('button', { class: 'btn small primary', text: 'Cancel it', onclick: () => power('cancel') })) : null,
-        h('div', { class: 'row wrap' },
-          h('button', { class: 'btn', text: '🔒 Lock screen', onclick: () => power('lock') }),
-          h('button', { class: 'btn danger', text: '☾ Sleep laptop', onclick: () => confirm('Put the laptop to sleep? You cannot wake it from the phone. Claude stops until the lid is opened.') && power('sleep') }),
-          h('button', { class: 'btn danger', text: '↻ Restart', onclick: () => confirm('Restart the laptop in 1 minute?\n\nClaude sessions and commands stop, unsaved work in other apps can be lost, and PocketDesk only comes back after someone signs in to Windows on the laptop. You can cancel during that minute.') && power('restart') }),
-          h('button', { class: 'btn danger', text: '⏻ Shut down', onclick: () => confirm('Shut the laptop down in 1 minute?\n\nEverything stops and the phone cannot turn it back on. You can cancel during that minute.') && power('shutdown') })),
-        h('div', { class: 'small muted', style: 'margin-top:8px', text: `${s.host} · updated ${new Date(s.at).toLocaleTimeString()}` }),
-      );
+          h('button', { class: 'btn small primary', text: 'Cancel it', onclick: () => power('cancel') })) : null);
+      note.textContent = [s.host, `awake ${Math.floor(s.uptimeSec / 3600)}h ${Math.floor((s.uptimeSec % 3600) / 60)}m`, s.temperatureC != null ? `${Math.round(s.temperatureC)}°C` : null].filter(Boolean).join(' · ');
     } catch (e) {
-      box.replaceChildren(h('div', { class: 'card', text: e.message }));
+      note.textContent = e.message;
     }
   }
   async function power(action) {
@@ -1064,21 +1276,40 @@ async function viewLaptop() {
       if (['restart', 'shutdown', 'cancel'].includes(action)) load();
     } catch (e) { fail(e); }
   }
+  load();
+  const t = setInterval(load, 30_000);
+  onLeave(() => clearInterval(t));
+}
 
-  const pushSupported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-  const renderPush = () => {
-    fill(pushCard, 
-      h('h3', { text: 'Notifications' }),
-      h('div', { class: 'small muted', text: pushSupported ? `Status: ${Notification.permission}. Get a buzz when Claude finishes or needs approval.` : 'This browser cannot get notifications here. On iPhone, add PocketDesk to the Home Screen first and open it from there.' }),
-      pushSupported ? h('div', { class: 'row wrap' },
-        h('button', { class: 'btn primary small', text: 'Turn on notifications', onclick: enablePush }),
-        h('button', { class: 'btn small', text: 'Send test', onclick: () => api('POST', '/api/push/test').then(() => toast('Sent')).catch(fail) })) : null,
-      app.me.kind === 'device' ? h('button', { class: 'btn small danger', text: 'Unpair this device', onclick: async () => {
+function viewAlerts() {
+  const card = h('div', { class: 'card stack' }, h('div', { class: 'small muted', text: 'Loading…' }));
+  shell({ title: 'Alerts', back: '#/laptop', body: card });
+  renderAlertsCard(card);
+}
+function viewSecurity() {
+  const card = h('div', { class: 'card stack' }, h('div', { class: 'small muted', text: 'Loading…' }));
+  shell({ title: 'Security', back: '#/laptop', body: card });
+  renderSecurityCard(card);
+}
+
+function viewDevice() {
+  const box = h('div');
+  shell({ title: 'This device', back: '#/laptop', body: box });
+  const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const draw = () => {
+    const on = supported && Notification.permission === 'granted';
+    fill(box,
+      h('div', { class: 'card stack' },
+        h('h3', { text: on ? 'Notifications are on' : 'Notifications are off' }),
+        h('div', { class: 'small muted', text: supported ? 'Get a buzz when Claude finishes or needs your answer.' : 'This browser cannot get notifications here. On iPhone, add PocketDesk to the Home Screen first and open it from there.' }),
+        supported ? h('div', { class: 'row wrap' },
+          h('button', { class: `btn ${on ? '' : 'primary'}`, text: on ? 'Connect again' : 'Turn on', onclick: enablePush }),
+          h('button', { class: 'btn', text: 'Send a test', onclick: () => api('POST', '/api/push/test').then(() => toast('Sent')).catch(fail) })) : null),
+      app.me.kind === 'device' ? h('button', { class: 'btn danger block', text: 'Unpair this device', onclick: async () => {
         if (!confirm('Unpair this device? You will need a new pairing code to come back.')) return;
         await api('POST', '/api/logout').catch(() => {});
         location.reload();
-      } }) : h('div', { class: 'small muted', text: 'You are on the laptop itself.' }),
-    );
+      } }) : h('div', { class: 'small muted', text: 'You are on the laptop itself, so there is nothing to pair.' }));
   };
   async function enablePush() {
     try {
@@ -1089,13 +1320,10 @@ async function viewLaptop() {
       if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(app.me.pushKey) });
       await api('POST', '/api/push/subscribe', { subscription: sub.toJSON() });
       toast('Notifications on');
-      renderPush();
+      draw();
     } catch (e) { fail(e); }
   }
-  renderPush();
-  load();
-  const t = setInterval(load, 30_000);
-  onLeave(() => clearInterval(t));
+  draw();
 }
 
 function b64ToBytes(b64) {
@@ -1164,7 +1392,7 @@ async function viewTravel() {
       h('div', { class: 'row wrap' },
         h('button', { class: 'btn', text: '+15 min', onclick: () => act('/api/travel/extend', { minutes: 15 }, 'Added 15 minutes') }),
         h('button', { class: 'btn', text: '+30 min', onclick: () => act('/api/travel/extend', { minutes: 30 }, 'Added 30 minutes') }),
-        h('button', { class: 'btn', text: '☾ Sleep now', onclick: () => confirm('Put the laptop to sleep now? Claude stops until you open the lid. Travel mode ends when it wakes.') && act('/api/travel/sleep', {}, 'Going to sleep') })),
+        h('button', { class: 'btn', icon: 'moon', text: 'Sleep now', onclick: () => confirm('Put the laptop to sleep now? Claude stops until you open the lid. Travel mode ends when it wakes.') && act('/api/travel/sleep', {}, 'Going to sleep') })),
       h('div', { class: 'row wrap', style: 'margin-top:8px' }, h('span', { class: 'small muted', text: 'CPU:' }), levelBtn('coolest', 'Coolest'), levelBtn('cool', 'Cool')),
       h('div', { class: 'small muted', style: 'margin-top:6px', text: [
         t.sleepWhenDone ? 'Sleeps when Claude is done.' : 'Stays awake until the timer.',
@@ -1180,7 +1408,7 @@ async function viewTravel() {
       t.apps.length ? [h('div', { class: 'section-title', text: 'Paused (they come back exactly as they were)' }), h('div', { class: 'small muted', text: t.apps.join(' · ') })] : null,
       t.problems.length ? [h('div', { class: 'section-title', text: 'Problems' }), h('div', { class: 'card small warn-text', text: t.problems.join('\n'), style: 'white-space:pre-wrap' })] : null,
       h('div', { class: 'section-title', text: 'Back home or at college' }),
-      h('button', { class: 'btn ok block', text: '✓ End Travel mode: bring everything back', onclick: () => act('/api/travel/end', {}, 'Travel mode ended. Apps are back.') }),
+      h('button', { class: 'btn ok block', text: 'End Travel mode: bring everything back', onclick: () => act('/api/travel/end', {}, 'Travel mode ended. Apps are back.') }),
       h('div', { class: 'small muted', style: 'margin-top:6px', text: 'It also ends by itself when you open the lid after it slept, or plug in the charger. If you used Fn+Q for Quiet mode, press Fn+Q again for normal speed.' }),
     );
   }
@@ -1214,7 +1442,7 @@ async function viewTravel() {
     const shown = p.apps.filter((a) => a.pause || a.window);
     const others = p.apps.filter((a) => !(a.pause || a.window));
     const othersBox = h('div', { class: 'list', style: 'display:none' }, others.map(appRow));
-    const startBtn = h('button', { class: 'btn primary block', text: '🧳 Start Travel mode' });
+    const startBtn = h('button', { class: 'btn primary block', text: 'Start Travel mode' });
     startBtn.onclick = async () => {
       startBtn.disabled = true;
       startBtn.textContent = 'Starting…';
@@ -1231,7 +1459,7 @@ async function viewTravel() {
       } catch (e) {
         fail(e);
         startBtn.disabled = false;
-        startBtn.textContent = '🧳 Start Travel mode';
+        startBtn.textContent = 'Start Travel mode';
       }
     };
     fill(box,
@@ -1271,8 +1499,8 @@ async function viewTravel() {
 // ---------- Usage (per account) ----------
 async function viewUsage() {
   const box = h('div', {}, h('div', { class: 'muted', text: 'Asking each account for its usage…' }));
-  const refresh = h('button', { class: 'btn small', icon: 'refresh', 'aria-label': 'Refresh' });
-  shell({ title: 'Usage', actions: refresh, body: box });
+  const refresh = iconBtn('refresh', 'Refresh');
+  shell({ title: 'Claude', seg: '#/usage', actions: refresh, body: box });
   const resetText = (iso) => {
     if (!iso) return '';
     const d = new Date(iso);
@@ -1296,14 +1524,14 @@ async function viewUsage() {
         const card = h('div', { class: 'card stack' },
           h('div', { class: 'row' },
             h('div', { class: 'grow' }, h('div', { class: 'ellipsis', style: 'font-weight:600', text: a.email || a.name }), h('div', { class: 'small muted', text: `${a.plan || ''}${a.isDefault ? ' · default' : ''}` })),
-            a.at ? h('span', { class: 'small muted', text: ago(a.at) }) : null));
+            null));
         if (a.error && !u?.windows?.length) card.append(h('div', { class: 'small', style: 'color:var(--bad)', text: a.error }));
         if (u?.error) card.append(h('div', { class: 'small muted', text: `Usage not available: ${u.error}` }));
         else if (u && !u.available) card.append(h('div', { class: 'small muted', text: 'This account has no plan limits to show.' }));
         const liveNewer = a.live && (!u?.dataAt || a.live.at > u.dataAt);
         const windows = liveNewer ? a.live.windows : u?.windows || [];
         const when = liveNewer ? a.live.at : u?.dataAt;
-        if (when) card.append(h('div', { class: 'small muted', text: liveNewer ? `Live, from your last Claude reply at ${new Date(when).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : `Anthropic usage data from ${new Date(when).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} (${ago(when)})` }));
+        if (when) card.querySelector('.row').append(h('span', { class: 'small muted', text: ago(when) }));
         for (const w of windows) {
           card.append(h('div', {},
             h('div', { class: 'row small' }, h('span', { class: 'grow', text: w.label }), h('strong', { text: w.percent == null ? '—' : `${Math.round(w.percent)}% used` })),
@@ -1320,7 +1548,7 @@ async function viewUsage() {
       fill(box,
         cards.length ? cards : h('div', { class: 'empty', text: 'No signed-in accounts on the laptop.' }),
         r.notSignedIn?.length ? h('div', { class: 'small muted', text: `Not signed in (skipped): ${r.notSignedIn.join(', ')}` }) : null,
-        h('div', { class: 'small muted', style: 'margin-top:8px', text: 'Checking usage starts Claude briefly on each account but sends no message, so it uses none of your limit.' }));
+        h('div', { class: 'small muted', style: 'margin-top:8px', text: 'Checking this uses none of your limit.' }));
     } catch (e) {
       fill(box, h('div', { class: 'card', text: e.message }));
     } finally {
@@ -1334,7 +1562,7 @@ async function viewUsage() {
 // ---------- Setup (laptop only) ----------
 async function viewSetup() {
   const box = h('div', {}, h('div', { class: 'muted', text: 'Loading…' }));
-  shell({ title: 'Setup (laptop only)', body: box });
+  shell({ title: 'Setup', back: '#/laptop', body: box });
   let timer;
   onLeave(() => clearInterval(timer));
 
@@ -1413,7 +1641,7 @@ async function viewSetup() {
           if (!confirm(`Remove ${d.name}? It loses access immediately.`)) return;
           try { await api('DELETE', `/api/devices/${d.id}`); load(); } catch (e) { fail(e); }
         } })))) : h('div', { class: 'small muted', text: 'No devices yet.' }),
-      s.devices.length ? h('button', { class: 'btn small', text: '🔒 Lock all phones now (they need the PIN again)', onclick: () => api('POST', '/api/security/lock-all').then(() => toast('All phones locked')).catch(fail) }) : null);
+      s.devices.length ? h('button', { class: 'btn small', icon: 'lock', text: 'Lock all phones now (they need the PIN again)', onclick: () => api('POST', '/api/security/lock-all').then(() => toast('All phones locked')).catch(fail) }) : null);
 
     const hookCard = h('div', { class: 'card stack' }, h('div', { class: 'small muted', text: 'Checking "switch to phone"…' }));
     renderHookCard(hookCard);
@@ -1446,8 +1674,8 @@ function folderPicker(start, onPick) {
     try {
       const r = await api('GET', `/api/files/list?${qs({ root: st.root, path: st.rel })}`);
       const items = [];
-      if (st.rel) items.push(h('button', { class: 'item', onclick: () => { st.rel = st.rel.split('/').slice(0, -1).join('/'); load(); } }, h('span', { class: 'ico', text: '⬆' }), 'Up one folder'));
-      for (const it of r.items.filter((x) => x.dir)) items.push(h('button', { class: 'item', onclick: () => { st.rel = [st.rel, it.name].filter(Boolean).join('/'); load(); } }, h('span', { class: 'ico', text: '📁' }), h('span', { class: 'grow ellipsis', text: it.name })));
+      if (st.rel) items.push(h('button', { class: 'item', onclick: () => { st.rel = st.rel.split('/').slice(0, -1).join('/'); load(); } }, h('span', { class: 'lead' }, icon('back')), 'Up one folder'));
+      for (const it of r.items.filter((x) => x.dir)) items.push(h('button', { class: 'item', onclick: () => { st.rel = [st.rel, it.name].filter(Boolean).join('/'); load(); } }, h('span', { class: 'lead accent' }, icon('folder')), h('span', { class: 'grow ellipsis', text: it.name })));
       if (!items.length) items.push(h('div', { class: 'item muted', text: 'No sub-folders' }));
       fill(list, items);
     } catch (e) {
@@ -1459,39 +1687,49 @@ function folderPicker(start, onPick) {
     h('button', { class: 'btn primary', text: 'Use this folder', onclick: () => onPick(st.root, st.rel) }));
 }
 
-async function viewProject(rootStr, relEnc) {
-  if (rootStr == null || rootStr === '') {
+async function viewProjects() {
+  const box = h('div', {}, h('div', { class: 'list' }, h('div', { class: 'item muted', text: 'Looking for projects…' })));
+  shell({ title: 'Files', seg: '#/p', body: [
+    box,
+    h('details', { class: 'fold' }, h('summary', { text: 'Pick another folder' }), folderPicker(null, (r, p) => (location.hash = `#/p/${r}/${enc(p)}`)))] });
+  try {
+    const { projects } = await api('GET', '/api/projects');
     const last = lastProject();
-    if (last && app.me.roots[last.root]) return void (location.hash = `#/p/${last.root}/${enc(last.rel)}`);
-    shell({ title: 'Project', body: [h('p', { class: 'small muted', text: 'Pick the project folder you want to run commands or use git in.' }), folderPicker(null, (r, p) => (location.hash = `#/p/${r}/${enc(p)}`))] });
-    return;
+    const known = last && !projects.some((p) => p.root === last.root && p.path === last.rel) && last.rel && app.me.roots[last.root]
+      ? [{ root: last.root, path: last.rel, name: last.rel.split('/').pop(), last: true }] : [];
+    const all = [...known, ...projects];
+    fill(box, all.length ? list(...all.map((p) => row({ ico: p.git ? 'branch' : 'code', title: p.name, sub: p.last ? 'Opened last' : `Changed ${ago(p.at)}`, href: `#/p/${p.root}/${enc(p.path)}` })))
+      : empty('code', 'No projects found', 'Projects right inside your shared folders show up here.'));
+  } catch (e) {
+    fill(box, h('div', { class: 'card', text: e.message }));
   }
+}
+
+async function viewProject(rootStr, relEnc) {
+  if (rootStr == null || rootStr === '') return viewProjects();
   const root = Number(rootStr);
   const rel = relEnc ? dec(relEnc) : '';
   rememberProject(root, rel);
   const name = rel ? rel.split('/').pop() : app.me.roots[root]?.name || '?';
   const loc = qs({ root, path: rel });
-  const pickerBox = h('div');
-  const runCard = h('div', { class: 'card stack' }, h('div', { class: 'small muted', text: 'Loading commands…' }));
+  const runCard = h('div', {}, h('div', { class: 'small muted', text: 'Loading commands…' }));
   const typeCard = commandBox((cmd, sh, btn) => run({ kind: 'custom', cmd, shell: sh }, btn));
-  const recentBox = h('div', { class: 'list' });
-  const shareCard = h('div', { class: 'card stack' });
-  const gitCard = h('a', { class: 'card stack link-card', href: `#/git/${root}/${enc(rel)}` }, h('div', { class: 'small muted', text: 'Checking git…' }));
+  const recentBox = h('div');
+  const shareCard = h('div', { class: 'stack' });
+  const gitBox = h('div', {}, list(row({ ico: 'branch', title: 'Git', sub: 'Checking…' })));
 
   shell({
     title: name,
-    actions: h('button', { class: 'btn small', text: 'Change', onclick: () => fill(pickerBox, pickerBox.firstChild ? null : folderPicker({ root, rel }, (r, p) => (location.hash = `#/p/${r}/${enc(p)}`))) }),
+    back: '#/p',
     body: [
-      h('div', { class: 'small muted ellipsis', style: 'margin-bottom:8px', text: `${app.me.roots[root]?.name || '?'}${rel ? ` / ${rel}` : ''}` }),
-      pickerBox,
-      h('div', { class: 'row wrap', style: 'margin-bottom:10px' },
-        h('a', { class: 'btn small', href: `#/new?${loc}`, text: '✳ Claude here' }),
-        h('a', { class: 'btn small', href: `#/files/${root}/${enc(rel)}`, text: '📁 Files' })),
-      h('div', { class: 'section-title', text: 'Type a command' }), typeCard,
-      h('div', { class: 'section-title', text: 'Run' }), runCard,
-      h('div', { class: 'section-title', text: 'Running and recent here' }), recentBox,
-      h('div', { class: 'section-title', text: 'Open a dev server on the phone' }), shareCard,
-      h('div', { class: 'section-title', text: 'Git' }), gitCard,
+      h('div', { class: 'quick-grid two' },
+        tileBtn({ ico: 'spark', label: 'Claude here', href: `#/new?${loc}` }),
+        tileBtn({ ico: 'folder', label: 'Files', href: `#/files/${root}/${enc(rel)}` })),
+      gitBox,
+      section('Run a command'), typeCard,
+      runCard,
+      recentBox,
+      h('details', { class: 'fold' }, h('summary', { text: 'Open a dev server on this phone' }), shareCard),
     ],
   });
 
@@ -1524,24 +1762,14 @@ async function viewProject(rootStr, relEnc) {
     try {
       const o = await api('GET', `/api/tasks/options?${loc}`);
       const rows = [];
-      for (const sc of o.scripts) {
-        const b = h('button', { class: 'item' }, h('span', { class: 'ico', text: /dev|start|serve|watch/.test(sc.name) ? '🌐' : /test|lint|check/.test(sc.name) ? '🧪' : /build/.test(sc.name) ? '📦' : '▶' }),
-          h('div', { class: 'grow', style: 'min-width:0' }, h('div', { class: 'ellipsis', text: `${o.manager} run ${sc.name}` }), h('div', { class: 'small muted ellipsis mono', text: sc.cmd })));
-        b.onclick = () => run({ kind: 'script', name: sc.name }, b);
+      const add = (ico, title, sub, payload) => {
+        const b = row({ ico, title, sub, end: null, onclick: () => run(payload, b) });
         rows.push(b);
-      }
-      if (o.hasPackage) {
-        const b = h('button', { class: 'item' }, h('span', { class: 'ico', text: '⬇' }), h('div', { class: 'grow', text: `${o.manager} install` }));
-        b.onclick = () => run({ kind: 'install' }, b);
-        rows.push(b);
-      }
-      for (const q of o.quick) {
-        const b = h('button', { class: 'item' }, h('span', { class: 'ico', text: '⚡' }), h('div', { class: 'grow', style: 'min-width:0' }, h('div', { class: 'ellipsis', text: q.name }), h('div', { class: 'small muted ellipsis mono', text: q.cmd })));
-        b.onclick = () => run({ kind: 'quick', id: q.id }, b);
-        rows.push(b);
-      }
-      fill(runCard,
-        rows.length ? h('div', { class: 'list' }, rows) : h('div', { class: 'small muted', text: 'This folder has no package.json scripts. (You can add fixed commands as "quickCommands" in config.json on the laptop.)' }));
+      };
+      for (const sc of o.scripts) add(/dev|start|serve|watch/.test(sc.name) ? 'globe' : 'play', sc.name, sc.cmd, { kind: 'script', name: sc.name });
+      if (o.hasPackage) add('download', 'install', `${o.manager} install`, { kind: 'install' });
+      for (const q of o.quick) add('bolt', q.name, q.cmd, { kind: 'quick', id: q.id });
+      fill(runCard, rows.length ? [section('Scripts'), list(...rows)] : null);
     } catch (e) {
       fill(runCard, h('div', { class: 'small', text: e.message }));
     }
@@ -1551,7 +1779,7 @@ async function viewProject(rootStr, relEnc) {
     try {
       const { tasks } = await api('GET', '/api/tasks', undefined, { auto: true });
       const here = tasks.filter((t) => t.rootId === root && t.rel === rel);
-      fill(recentBox, here.length ? here.map(taskRow) : h('div', { class: 'item muted', text: 'Nothing run here yet.' }));
+      fill(recentBox, here.length ? [section('Recent'), list(...here.map(taskRow))] : null);
     } catch { /* offline */ }
   }
 
@@ -1560,7 +1788,7 @@ async function viewProject(rootStr, relEnc) {
     try {
       const { shares } = await api('GET', '/api/share');
       fill(shareCard,
-        h('div', { class: 'small muted', text: 'Start a dev server above, then share its port. It opens at your laptop’s private Tailscale address (only your own devices can reach it).' }),
+        h('div', { class: 'small muted', text: 'Start it above, then type its port. Only your own devices can open it.' }),
         shares.length ? h('div', { class: 'list' }, shares.map((sh) => h('div', { class: 'item' },
           h('div', { class: 'grow', style: 'min-width:0' }, h('div', { text: `Port ${sh.port ?? '?'}` }), h('div', { class: 'small muted ellipsis', text: sh.url })),
           h('a', { class: 'btn small primary', href: sh.url, target: '_blank', rel: 'noopener', text: 'Open' }),
@@ -1575,14 +1803,10 @@ async function viewProject(rootStr, relEnc) {
     try {
       const g = await api('GET', `/api/git/status?${loc}`);
       const changed = g.total;
-      fill(gitCard,
-        h('div', { class: 'row' }, h('span', { class: 'grow', style: 'font-weight:600', text: `⎇ ${g.branch || '?'}` }), h('span', { text: '›' })),
-        h('div', { class: 'small muted', text: [
-          changed ? `${changed} changed file${changed === 1 ? '' : 's'}` : 'No changes',
-          g.upstream ? `${g.ahead} to push · ${g.behind} to pull (${g.upstream})` : 'no upstream branch',
-        ].join(' · ') }));
+      fill(gitBox, list(row({ ico: 'branch', title: g.branch || 'Git', href: `#/git/${root}/${enc(rel)}`,
+        sub: [changed ? `${changed} changed file${changed === 1 ? '' : 's'}` : 'No changes', g.ahead ? `${g.ahead} to push` : null, g.behind ? `${g.behind} to pull` : null].filter(Boolean).join(' · ') })));
     } catch (e) {
-      fill(gitCard, h('div', { class: 'small muted', text: e.message }));
+      fill(gitBox, list(row({ ico: 'branch', title: 'Git', sub: e.message })));
     }
   }
 
@@ -1607,7 +1831,7 @@ function commandBox(onRun) {
   let sh = (() => { try { return localStorage.getItem('pd-shell') || 'cmd'; } catch { return 'cmd'; } })();
   const shSel = h('select', { class: 'inline-select', 'aria-label': 'Shell', onchange: (e) => { sh = e.target.value; try { localStorage.setItem('pd-shell', sh); } catch { /* */ } } },
     h('option', { value: 'cmd', text: 'cmd', selected: sh === 'cmd' }), h('option', { value: 'powershell', text: 'PowerShell', selected: sh === 'powershell' }));
-  const go = h('button', { class: 'btn primary', text: '▶ Run' });
+  const go = h('button', { class: 'btn primary block', icon: 'play', text: 'Run' });
   const recent = h('div', { class: 'chips' });
   const drawRecent = () => fill(recent, recentCmds().map((c) => h('button', { class: 'chip-link mono', title: c.sh, text: c.cmd, onclick: () => { input.value = c.cmd; sh = c.sh; shSel.value = c.sh; input.focus(); } })));
   const submit = () => {
@@ -1621,8 +1845,7 @@ function commandBox(onRun) {
   drawRecent();
   return h('div', { class: 'card stack' },
     h('div', { class: 'row' }, input, shSel),
-    go, recent,
-    h('div', { class: 'small muted', text: 'Runs in this folder on the laptop, like a terminal. Commands that ask a question can be answered from the next screen. Long-running ones (dev servers) keep going until you press Stop.' }));
+    recent.childElementCount ? recent : null, go);
 }
 
 function taskRow(t) {
@@ -1678,7 +1901,7 @@ async function viewTask(id) {
       h('div', { class: 'small muted', text: `started ${ago(t.startedAt)} by ${t.by}${t.endedAt ? ` · ran ${duration(t.endedAt - t.startedAt)} · exit ${t.code}` : ''}` }),
       h('div', { class: 'row wrap' },
         t.running ? h('button', { class: 'btn small danger', text: '■ Stop', onclick: (e) => { e.target.disabled = true; api('POST', `/api/tasks/${id}/stop`).catch(fail); } }) : null,
-        t.port ? h('button', { class: 'btn small primary', text: `📱 Open port ${t.port} on phone`, onclick: (e) => sharePort(t.port, e.target) }) : null,
+        t.port ? h('button', { class: 'btn small primary', icon: 'phone', text: `Open port ${t.port} on phone`, onclick: (e) => sharePort(t.port, e.target) }) : null,
         h('a', { class: 'btn small', href: `#/p/${t.rootId}/${enc(t.rel)}`, text: 'Project' }),
         !t.running ? h('button', { class: 'btn small', text: 'Remove', onclick: async () => {
           try { await api('DELETE', `/api/tasks/${id}`); history.back(); } catch (e) { fail(e); }
@@ -1773,8 +1996,8 @@ async function viewGit(rootStr, relEnc) {
     }
     const staged = g.files.filter((f) => f.staged);
     const unstaged = g.files.filter((f) => f.unstaged || f.untracked);
-    const pull = h('button', { class: 'btn small', text: `⬇ Pull${g.behind ? ` (${g.behind})` : ''}` });
-    const push = h('button', { class: 'btn small primary', text: `⬆ Push${g.ahead ? ` (${g.ahead})` : ''}` });
+    const pull = h('button', { class: 'btn small', icon: 'download', text: `Pull${g.behind ? ` (${g.behind})` : ''}` });
+    const push = h('button', { class: 'btn small primary', icon: 'upload', text: `Push${g.ahead ? ` (${g.ahead})` : ''}` });
     pull.onclick = () => act('pull', {}, pull, 'Pulled').catch(() => {});
     push.onclick = async () => {
       const target = g.upstream || `origin/${g.branch} (new branch on the remote)`;
@@ -1928,7 +2151,7 @@ async function renderSecurityCard(card) {
     } catch (e) { fail(e); }
   };
   fill(card,
-    h('div', { class: 'row' }, h('strong', { class: 'grow', text: s.pinSet ? '🔒 PIN lock is ON' : '🔓 PIN lock is off' }),
+    h('div', { class: 'row' }, h('strong', { class: 'grow', text: s.pinSet ? 'PIN lock is ON' : 'PIN lock is off' }),
       s.pinSet && onDevice ? h('button', { class: 'btn small', text: 'Lock now', onclick: () => api('POST', '/api/lock/now').then(showLock).catch(fail) }) : null),
     h('div', { class: 'small muted', text: 'With a PIN, a paired phone asks for it after being idle. 5 wrong tries block it for 15 minutes; 10 unpair it. The laptop itself never asks.' }),
     h('div', { class: 'row' }, h('span', { class: 'grow', text: 'Lock after idle' }), mins),
@@ -1957,7 +2180,7 @@ async function renderSecurityCard(card) {
       h('div', { class: 'small muted', text: 'Off: tapping Allow on a locked phone opens PocketDesk for the PIN first. On: your phone\'s own screen lock is the only guard.' }))) : null,
     h('div', { class: 'section-title', text: 'Panic button' }),
     h('div', { class: 'small muted', text: 'If a phone is lost or you think someone else got in: stops every Claude session and command, stops dev-server sharing, unpairs EVERY device (this one too) and locks the laptop screen. Pair again with a new code afterwards.' }),
-    h('button', { class: 'btn danger block', text: '🚨 Panic: lock everything out', onclick: panic }));
+    h('button', { class: 'btn danger block', text: 'Panic: lock everything out', onclick: panic }));
 }
 
 async function panic() {
@@ -1993,7 +2216,7 @@ async function viewGallery(rootStr, relEnc) {
   shell({
     title: name,
     back: rel ? `#/gallery/${root}/${enc(rel.split('/').slice(0, -1).join('/'))}` : '#/gallery',
-    actions: h('a', { class: 'btn small', href: `#/files/${root}/${enc(rel)}`, text: '📁' }),
+    actions: h('a', { class: 'btn small', href: `#/files/${root}/${enc(rel)}`, icon: 'folder', 'aria-label': 'Show as files' }),
     body: [h('div', { class: 'small muted ellipsis', style: 'margin-bottom:6px', text: `${app.me.roots[root]?.name || '?'}${rel ? ` / ${rel}` : ''}` }), folders, h('div', { class: 'row', style: 'margin:8px 0' }, h('span', { class: 'grow' }, info), sortSel), grid],
   });
   let items = [];
@@ -2017,7 +2240,7 @@ async function viewGallery(rootStr, relEnc) {
     const r = await api('GET', `/api/files/list?${qs({ root, path: rel })}`);
     items = r.items.filter((x) => !x.dir && mediaOf(x.name)).map((x) => ({ ...x, kind: mediaOf(x.name) }));
     const subs = r.items.filter((x) => x.dir);
-    fill(folders, subs.slice(0, 60).map((d) => h('a', { class: 'chip-link', href: `#/gallery/${root}/${enc([rel, d.name].filter(Boolean).join('/'))}`, text: `📁 ${d.name}` })));
+    fill(folders, subs.slice(0, 60).map((d) => h('a', { class: 'chip-link', href: `#/gallery/${root}/${enc([rel, d.name].filter(Boolean).join('/'))}`, text: `${d.name}` })));
     const nImg = items.filter((x) => x.kind === 'image').length;
     info.textContent = items.length ? `${nImg} photo${nImg === 1 ? '' : 's'}, ${items.length - nImg} video${items.length - nImg === 1 ? '' : 's'}` : 'No photos or videos in this folder.';
     draw();
@@ -2028,10 +2251,10 @@ async function viewGallery(rootStr, relEnc) {
 
 async function viewGalleryHome() {
   const box = h('div', { class: 'list' }, h('div', { class: 'item muted', text: 'Loading…' }));
-  shell({ title: 'Photos & videos', back: '#/files', body: [h('p', { class: 'small muted', text: 'Folders on the laptop where photos and videos usually are. Any folder works: in Files, open it and press 🖼 Gallery.' }), box] });
+  shell({ title: 'Files', seg: '#/gallery', body: box });
   try {
     const r = await api('GET', '/api/media/places');
-    fill(box, r.places.length ? r.places.map((p) => h('a', { class: 'item', href: `#/gallery/${p.rootId}/${enc(p.rel)}` }, h('span', { class: 'ico', text: '🖼' }), h('span', { class: 'grow', text: p.name }), h('span', { class: 'small muted ellipsis', text: p.rel }))) : h('div', { class: 'item muted', text: 'None found.' }),
+    fill(box, r.places.length ? r.places.map((p) => row({ ico: 'image', tone: 'ok', title: p.name, href: `#/gallery/${p.rootId}/${enc(p.rel)}` })) : h('div', { class: 'item muted', text: 'No photo folders found.' }),
       r.thumbs ? null : h('div', { class: 'item small muted', text: 'ffmpeg was not found, so there are no thumbnails (photos still open).' }));
   } catch (e) {
     fill(box, h('div', { class: 'item', text: e.message }));
@@ -2067,15 +2290,15 @@ function openViewer(root, rel, list, start) {
     let media;
     if (it.kind === 'video' && PLAYABLE_VID.includes(ext)) {
       media = h('video', { src: raw, controls: true, playsinline: true, preload: 'metadata', poster: `/api/files/thumb?${qs({ root, path: p, w: 1280 })}` });
-      media.addEventListener('error', () => fill(stage, h('div', { class: 'mv-msg' }, h('p', { text: 'The phone cannot play this video format here.' }), h('a', { class: 'btn primary', href: dl, text: '⬇ Download it' }))));
+      media.addEventListener('error', () => fill(stage, h('div', { class: 'mv-msg' }, h('p', { text: 'The phone cannot play this video format here.' }), h('a', { class: 'btn primary', href: dl, icon: 'download', text: 'Download it' }))));
     } else if (it.kind === 'image' && PLAYABLE_IMG.includes(ext)) {
       media = h('img', { src: raw, alt: it.name });
     } else {
-      media = h('div', { class: 'mv-msg' }, h('img', { src: `/api/files/thumb?${qs({ root, path: p, w: 1280 })}`, alt: it.name }), h('a', { class: 'btn primary', href: dl, text: '⬇ Download original' }));
+      media = h('div', { class: 'mv-msg' }, h('img', { src: `/api/files/thumb?${qs({ root, path: p, w: 1280 })}`, alt: it.name }), h('a', { class: 'btn primary', href: dl, icon: 'download', text: 'Download original' }));
     }
     fill(stage, media);
     fill(cap, h('div', { class: 'grow', style: 'min-width:0' }, h('div', { class: 'ellipsis', text: it.name }), h('div', { class: 'small', text: `${i + 1} / ${list.length} · ${size(it.size)} · ${new Date(it.mtime).toLocaleString([], { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}` })),
-      h('a', { class: 'btn small', href: dl, text: '⬇' }));
+      h('a', { class: 'btn small', href: dl, icon: 'download', 'aria-label': 'Download' }));
   }
   let x0 = null;
   stage.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
@@ -2086,7 +2309,7 @@ function openViewer(root, rel, list, start) {
     if (Math.abs(dx) > 60 && !(stage.querySelector('video') && e.target.tagName === 'VIDEO' && Math.abs(dx) < 120)) go(dx < 0 ? 1 : -1);
   });
   const overlay = h('div', { class: 'mv', role: 'dialog' },
-    h('div', { class: 'mv-top' }, h('button', { class: 'btn small', text: '✕ Close', onclick: close }), h('span', { class: 'grow' }),
+    h('div', { class: 'mv-top' }, h('button', { class: 'btn small', icon: 'close', text: 'Close', onclick: close }), h('span', { class: 'grow' }),
       h('button', { class: 'btn small', text: '‹', 'aria-label': 'Previous', onclick: () => go(-1) }), h('button', { class: 'btn small', text: '›', 'aria-label': 'Next', onclick: () => go(1) })),
     stage, cap);
   document.body.append(overlay);
@@ -2096,33 +2319,26 @@ function openViewer(root, rel, list, start) {
 }
 
 // ---------- From PC: laptop chats, any account ----------
-const WHERE_ICON = { 'Desktop app': '🖥', Terminal: '⌨', 'PocketDesk / SDK': '📱', 'VS Code': '🧩' };
 
 async function viewPc() {
   const box = h('div', {}, h('div', { class: 'muted', text: 'Reading chats on the laptop…' }));
   let limit = 40;
   shell({
-    title: 'From PC',
-    actions: h('button', { class: 'btn small', icon: 'refresh', 'aria-label': 'Refresh', onclick: () => load() }),
-    body: [
-      h('div', { class: 'card small' },
-        h('strong', { text: 'Continue a laptop chat here. ' }),
-        'Pick any Claude chat from the laptop (desktop app or terminal, any account) to read all of it and continue on the phone. Or, in that chat on the laptop, just type ',
-        h('code', { text: 'switch to phone' }), ' and it moves here by itself.'),
-      box],
+    title: 'Claude',
+    seg: '#/pc',
+    actions: iconBtn('refresh', 'Refresh', () => load()),
+    body: [h('p', { class: 'lede', text: 'Claude chats from the laptop. Open one to read it or carry on here.' }), box],
   });
   async function load() {
     try {
       const r = await api('GET', `/api/laptop-chats?limit=${limit}`);
       fill(box,
-        h('div', { class: 'list' }, r.sessions.map((c) => h('a', { class: 'item pc-item', href: c.phoneSession ? `#/s/${c.phoneSession.id}` : `#/pc/${c.id}` },
-          h('span', { class: 'ico', text: WHERE_ICON[c.where] || '💬' }),
-          h('div', { class: 'grow', style: 'min-width:0' },
-            h('div', { class: 'row' }, h('span', { class: 'grow ellipsis', style: 'font-weight:600', text: c.title }),
-              c.phoneSession ? h('span', { class: 'chip idle', text: 'on phone' }) : c.activeNow ? h('span', { class: 'chip working', text: 'active now' }) : null),
-            h('div', { class: 'small muted ellipsis', text: `${c.where || ''}${c.account ? ` · ${c.account}` : ''} · ${ago(c.updatedAt)}` }),
-            h('div', { class: 'small muted ellipsis', text: `📁 ${c.cwd || '?'}` }),
-            c.lastPrompt ? h('div', { class: 'small ellipsis', text: `You: ${c.lastPrompt}` }) : null)))),
+        r.sessions.length ? list(...r.sessions.map((c) => h('a', { class: 'item chat-item', href: c.phoneSession ? `#/s/${c.phoneSession.id}` : `#/pc/${c.id}` },
+          h('span', { class: 'grow' },
+            h('span', { class: 'row' }, h('span', { class: 'row-title grow ellipsis', text: c.title }),
+              c.phoneSession ? h('span', { class: 'chip idle', text: 'on phone' }) : c.activeNow ? h('span', { class: 'chip working', text: 'active' }) : null),
+            c.lastPrompt ? h('span', { class: 'row-sub ellipsis', text: c.lastPrompt }) : null,
+            h('span', { class: 'row-sub ellipsis', text: [(c.cwd || '').split(/[\\/]/).pop(), c.where, ago(c.updatedAt)].filter(Boolean).join(' · ') }))))) : empty('swap', 'No chats found', 'Claude chats from the desktop app and terminal show up here.'),
         r.sessions.length >= limit ? h('button', { class: 'btn block', style: 'margin-top:10px', text: 'Show more', onclick: () => { limit += 40; load(); } }) : null);
     } catch (e) {
       fill(box, h('div', { class: 'card', text: e.message }));
@@ -2151,13 +2367,13 @@ async function viewPcChat(id) {
     const c = r.info;
     document.querySelector('.topbar h1').textContent = c.title || 'Laptop chat';
     fill(head,
-      h('div', { class: 'small muted ellipsis', text: `📁 ${c.cwd || '?'}` }),
+      h('div', { class: 'small muted ellipsis', text: `${c.cwd || '?'}` }),
       h('div', { class: 'small muted', text: `${c.where || ''} · ${c.model || ''}${c.effort ? ` · ${c.effort}` : ''} · last activity ${ago(c.updatedAt)} · ${r.total} messages` }),
       c.activeNow ? h('div', { class: 'small warn-text', text: 'This chat changed in the last 2 minutes, so it may still be open on the laptop. Continuing here is fine, but don\'t type in both places.' }) : null,
       c.phoneSession ? h('a', { class: 'btn primary', href: `#/s/${c.phoneSession.id}`, text: 'Already on the phone: open it' }) : null);
 
     const acct = h('select', {}, accounts.map((a) => h('option', { value: a.id, text: `${a.email || a.name}${a.isDefault ? ' (default)' : ''}`, selected: a.id === c.suggestedAccount })));
-    const go = h('button', { class: 'btn primary block', text: c.phoneSession ? 'Refresh the phone copy and open it' : '📱 Continue this chat on the phone' });
+    const go = h('button', { class: 'btn primary block', text: c.phoneSession ? 'Refresh the phone copy and open it' : 'Continue on this phone' });
     go.onclick = async () => {
       go.disabled = true;
       try {
@@ -2268,7 +2484,7 @@ function pickSheet(title, items, label) {
         h('div', { class: 'row' }, h('h3', { class: 'grow', text: title }), h('button', { class: 'btn small', text: 'Close', onclick: () => done(null) })),
         items.length ? h('div', { class: 'list' }, items.map((it) => h('button', { class: 'item', onclick: () => done(it) }, label(it))))
           : h('div', { class: 'small muted', text: 'Nothing here yet.' }),
-        h('a', { class: 'btn small', href: '#/prompts', text: '✎ Edit saved prompts', onclick: () => done(null) })));
+        h('a', { class: 'btn small', href: '#/prompts', icon: 'edit', text: 'Edit saved prompts', onclick: () => done(null) })));
     document.body.append(ov);
   });
 }
@@ -2326,7 +2542,7 @@ function photoPicker(photos, onChange) {
     input.value = '';
     redraw();
   };
-  const button = h('button', { class: 'btn small photo-btn', type: 'button', 'aria-label': 'Add a photo', title: 'Add a photo (camera or gallery)', text: '📷', onclick: () => input.click() });
+  const button = h('button', { class: 'btn small photo-btn', type: 'button', 'aria-label': 'Add a photo', title: 'Add a photo (camera or gallery)', icon: 'camera', onclick: () => input.click() });
   redraw();
   return { button, strip, input, redraw };
 }
@@ -2362,7 +2578,7 @@ async function viewPrompts() {
       const text = h('textarea', { rows: 4, placeholder: 'What Claude should do', oninput: (e) => (p.text = e.target.value) });
       text.value = p.text;
       const folderLine = h('div', { class: 'row wrap' },
-        h('span', { class: 'small muted grow', text: p.rootId != null ? `📁 ${roots[p.rootId]?.name || '?'}${p.rel ? ` / ${p.rel}` : ''}` : '📁 Folder: pick when starting' }),
+        h('span', { class: 'small muted grow', text: p.rootId != null ? `${roots[p.rootId]?.name || '?'}${p.rel ? ` / ${p.rel}` : ''}` : 'Folder: pick when starting' }),
         h('button', { class: 'btn small', text: p.rootId != null ? 'Change' : 'Fix a folder', onclick: () => {
           folderLine.replaceWith(folderPicker({ root: p.rootId ?? 0, rel: p.rel || '' }, (root, rel) => { p.rootId = root; p.rel = rel; draw(); }));
         } }),
@@ -2376,7 +2592,7 @@ async function viewPrompts() {
     const saveBtn = h('button', { class: 'btn primary block', text: 'Save' });
     saveBtn.onclick = () => save(saveBtn);
     fill(box,
-      h('div', { class: 'small muted', text: 'Buttons for prompts you use often. On the Claude tab, tap one to start a session with it. In an open chat, the ⚡ button puts it in the message box. Remember to press Save.' }),
+      h('div', { class: 'small muted', text: 'Buttons for prompts you use often. On the Claude tab, tap one to start a session with it. In an open chat, the lightning button puts it in the message box. Remember to press Save.' }),
       cards,
       h('button', { class: 'btn block', icon: 'plus', text: 'Add a prompt', onclick: () => { list.push({ name: '', text: '' }); draw(); } }),
       saveBtn);
@@ -2387,13 +2603,13 @@ async function viewPrompts() {
 /** Chips on the Claude tab: tap = new session with that prompt (and its folder). */
 function promptChips(list) {
   if (!list.length) return null;
-  return h('div', { class: 'card stack' },
-    h('div', { class: 'row' }, h('strong', { class: 'grow', text: '⚡ Saved prompts' }), h('a', { class: 'small', href: '#/prompts', text: 'Edit' })),
-    h('div', { class: 'chips' }, list.map((p) => {
+  return h('div', { class: 'chips scroll' },
+    list.map((p) => {
       const last = lastProject();
       const where = p.rootId != null ? { root: p.rootId, path: p.rel || '' } : last && app.me.roots[last.root] ? { root: last.root, path: last.rel } : {};
       return h('a', { class: 'chip-link', href: `#/new?${qs({ ...where, prompt: p.text })}`, text: p.name });
-    })));
+    }),
+    h('a', { class: 'chip-link', href: '#/prompts', 'aria-label': 'Edit saved prompts' }, icon('edit')));
 }
 
 // ---------- screen peek ----------
@@ -2471,14 +2687,14 @@ async function viewScreen() {
 async function viewClip() {
   const fromBox = h('div', { class: 'stack' });
   const toText = h('textarea', { rows: 5, placeholder: 'Type or paste text for the laptop' });
-  const getBtn = h('button', { class: 'btn primary', text: '⬇ Get laptop clipboard' });
+  const getBtn = h('button', { class: 'btn primary', icon: 'download', text: 'Get laptop clipboard' });
   getBtn.onclick = async () => {
     getBtn.disabled = true;
     try {
       const r = await api('GET', '/api/clipboard');
       if (r.image) {
         fill(fromBox, h('img', { class: 'preview-img', src: r.image, alt: 'Picture on the laptop clipboard' }),
-          h('a', { class: 'btn small', href: r.image, download: 'laptop-clipboard.png', text: '⬇ Save picture' }));
+          h('a', { class: 'btn small', href: r.image, download: 'laptop-clipboard.png', icon: 'download', text: 'Save picture' }));
       } else if (r.text) {
         const copy = h('button', { class: 'btn small primary', text: 'Copy on this phone' });
         copy.onclick = () => navigator.clipboard.writeText(r.text).then(() => toast('Copied'), () => toast('This browser would not allow copying. Select the text and copy it.', true));
@@ -2496,7 +2712,7 @@ async function viewClip() {
       toast('This browser would not allow reading the clipboard. Long-press the box and paste instead.', true);
     }
   };
-  const sendBtn = h('button', { class: 'btn primary', text: '⬆ Put on laptop clipboard' });
+  const sendBtn = h('button', { class: 'btn primary', icon: 'upload', text: 'Put on laptop clipboard' });
   sendBtn.onclick = async () => {
     sendBtn.disabled = true;
     try {
@@ -2573,7 +2789,7 @@ async function viewSend(params) {
   const pick = h('input', { type: 'file', multiple: true, style: 'display:none' });
   const fileList = h('div', { class: 'small' });
   let files = shared?.blobs || [];
-  const drawFiles = () => fill(fileList, files.length ? files.map((f) => h('div', { class: 'ellipsis', text: `📄 ${f.name} · ${size(f.size)}` })) : null);
+  const drawFiles = () => fill(fileList, files.length ? files.map((f) => h('div', { class: 'ellipsis', text: `${f.name} · ${size(f.size)}` })) : null);
   pick.onchange = () => { files = [...pick.files]; drawFiles(); };
   drawFiles();
 
@@ -2583,7 +2799,7 @@ async function viewSend(params) {
     btn.disabled = false;
   };
   const firstUrl = () => (textBox.value.match(/https?:\/\/\S+/i) || [])[0];
-  const sendFiles = h('button', { class: 'btn primary', text: '⬆ Save files on the laptop' });
+  const sendFiles = h('button', { class: 'btn primary', icon: 'upload', text: 'Save files on the laptop' });
   sendFiles.onclick = () => busy(sendFiles, async () => {
     if (!files.length) return toast('Pick files first', true);
     const names = await uploadToInbox(files, inbox, (t) => (status.textContent = t));
@@ -2593,29 +2809,29 @@ async function viewSend(params) {
     drawFiles();
     clearShared();
   });
-  const openBtn = h('button', { class: 'btn', text: '🌐 Open link on laptop' });
+  const openBtn = h('button', { class: 'btn', icon: 'globe', text: 'Open link on laptop' });
   openBtn.onclick = () => busy(openBtn, async () => {
     const u = firstUrl();
     if (!u) return toast('There is no web link in the box', true);
     await api('POST', '/api/send/open', { url: u });
     toast('Opened in the laptop browser');
   });
-  const clipBtn = h('button', { class: 'btn', text: '📋 Laptop clipboard' });
+  const clipBtn = h('button', { class: 'btn', icon: 'clipboard', text: 'Laptop clipboard' });
   clipBtn.onclick = () => busy(clipBtn, async () => {
     await api('PUT', '/api/clipboard', { text: textBox.value });
     toast('On the laptop clipboard');
   });
-  const noteBtn = h('button', { class: 'btn', text: '📝 Save as note' });
+  const noteBtn = h('button', { class: 'btn', icon: 'edit', text: 'Save as note' });
   noteBtn.onclick = () => busy(noteBtn, async () => {
     const r = await api('POST', '/api/send/note', { title: shared?.title && !textBox.value.includes(shared.title) ? shared.title : '', text: textBox.value });
     toast('Added to "Notes from phone.md"');
     status.textContent = r.file;
   });
-  const claudeBtn = h('a', { class: 'btn', text: '✳ Ask Claude', onclick: (e) => { e.preventDefault(); const last = lastProject(); location.hash = `#/new?${qs({ ...(last ? { root: last.root, path: last.rel } : {}), prompt: textBox.value })}`; } });
+  const claudeBtn = h('a', { class: 'btn', icon: 'spark', text: 'Ask Claude', onclick: (e) => { e.preventDefault(); const last = lastProject(); location.hash = `#/new?${qs({ ...(last ? { root: last.root, path: last.rel } : {}), prompt: textBox.value })}`; } });
 
   if (!inbox) return;
   fill(box,
-    shared ? h('div', { class: 'card warn-card small', text: shared.files.length || shared.text || shared.url ? '📥 Shared from your phone. Pick what to do with it below.' : 'Nothing arrived from the share. Try sharing again.' }) : null,
+    shared ? h('div', { class: 'card warn-card small', text: shared.files.length || shared.text || shared.url ? 'Shared from your phone. Pick what to do with it below.' : 'Nothing arrived from the share. Try sharing again.' }) : null,
     h('div', { class: 'card stack' }, h('h3', { text: 'Files and photos' }),
       h('button', { class: 'btn small', text: 'Pick files…', onclick: () => pick.click() }), pick, fileList, sendFiles,
       h('div', { class: 'small' }, h('a', { href: `#/files/${inbox.rootId}/${enc(inbox.rel)}`, text: `They go to ${inbox.path}` }))),
@@ -2628,10 +2844,10 @@ async function viewSend(params) {
 // ---------- find my laptop ----------
 async function viewFind() {
   const info = h('div', { class: 'stack' }, h('div', { class: 'muted', text: 'Asking the laptop…' }));
-  const ring = h('button', { class: 'btn primary block big-btn', text: '🔊 Ring the laptop' });
+  const ring = h('button', { class: 'btn primary block big-btn', text: 'Ring the laptop' });
   let playing = false;
   const draw = () => {
-    ring.textContent = playing ? '⏹ Stop the sound' : '🔊 Ring the laptop';
+    ring.textContent = playing ? 'Stop the sound' : 'Ring the laptop';
     ring.className = `btn block big-btn ${playing ? 'danger' : 'primary'}`;
   };
   ring.onclick = async () => {

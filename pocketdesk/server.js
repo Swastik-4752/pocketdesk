@@ -26,6 +26,12 @@ import { ChatWatch } from './lib/chat-watch.js';
 import { Guard } from './lib/guard.js';
 import { Prompts } from './lib/prompts.js';
 import { Desk } from './lib/desk.js';
+import { Jarvis } from './lib/jarvis.js';
+import { Live } from './lib/live.js';
+import { Routines } from './lib/routines.js';
+import { Daily } from './lib/daily.js';
+import { Search } from './lib/search.js';
+import { Photos } from './lib/photos.js';
 import { HttpError, httpErr } from './lib/util.js';
 const PUBLIC = path.join(APP_DIR, 'public');
 const MAX_JSON = 8 * 1024 * 1024; // photos for Claude come in as base64 JSON
@@ -76,7 +82,36 @@ export function createApp(cfg, deps = {}) {
   const watch = deps.watch || new ChatWatch({ laptopChats, sessions, push, activity, settings: () => alerts.get() });
   const guard = deps.guard || new Guard({ auth, push, activity, sessions, tasks, share, lock, settings: () => alerts.get(), whoisFn: deps.whoisFn, lockScreenFn: deps.lockScreenFn });
   const prompts = deps.prompts || new Prompts(cfg);
-  const desk = deps.desk || new Desk(cfg, { win, lock, files, status, activity, runFn: deps.deskRun });
+  /** Checks a phone's PIN with the lock screen's limits: 5 wrong tries block for 15 minutes, 10 unpair the phone. */
+  const checkPin = async (who, pin) => {
+    try {
+      await lock.unlock(who.device.id, pin, async () => {
+        await auth.removeDevice(who.device.id).catch(() => {});
+        await push.removeDevice(who.device.id).catch(() => {});
+        activity.log(who, 'Unpaired after 10 wrong PINs');
+        push.notify({ title: 'PocketDesk: device unpaired', body: `${who.device.name} typed a wrong PIN 10 times and was removed.`, url: '/', tag: 'pin' }).catch(() => {});
+      });
+    } catch (e) {
+      throw httpErr(e.status || 401, e.message, { needPin: e.status === 401 });
+    }
+  };
+  const desk = deps.desk || new Desk(cfg, { win, lock, files, status, activity, checkPin, runFn: deps.deskRun });
+  const live = deps.live || new Live(cfg, { lock, auth, desk, activity, checkPin, spawnFn: deps.liveSpawn, lockFn: deps.lockScreenFn });
+  const jarvis = deps.jarvis || new Jarvis(cfg);
+  const search = deps.search || new Search(cfg, { files, sessions, laptopChats });
+  const daily = deps.daily || new Daily(cfg, { sessions, laptopChats, files, git, activity, push });
+  const photos = deps.photos || new Photos(cfg, { files, activity });
+  const routines = deps.routines || new Routines(cfg, { push, activity, steps: {
+    jarvis: (s) => jarvis.say(s.text),
+    url: (s, by) => desk.openUrl(by, s.text),
+    command: (s, by) => {
+      const body = { kind: 'custom', cmd: s.text, shell: s.shell };
+      return travel.holds(body) ? travel.queueTask(s.rootId, s.rel, body, by) : tasks.start(s.rootId, s.rel, body, by);
+    },
+    claude: (s) => sessions.create({ rootId: s.rootId, rel: s.rel, prompt: s.text }),
+    notify: (s) => push.notify({ title: 'PocketDesk', body: s.text, url: '/', tag: 'routine-note' }),
+    power: (s) => status.power(s.action),
+  } });
   sessions.noteFor = () => travel.claudeNote();
   tasks.onExit = (t) => {
     if (!t.port) return;
@@ -259,6 +294,23 @@ export function createApp(cfg, deps = {}) {
     res.end(jpg);
     return STREAMED;
   }, { auto: true });
+  // live screen: video goes straight to the phone; these calls decide who may watch and who may control
+  route('POST', '/api/live/start', ({ who, body }) => live.start(who, body));
+  route('POST', '/api/live/:id/offer', ({ who, params, body, req }) => live.offer(params.id, who, body.sdp, Guard.clientIp(req)));
+  route('GET', '/api/live/:id/frame', async ({ who, params, url, res }) => {
+    const f = await live.frame(params.id, who, url.searchParams.get('after'), url.searchParams.get('w'));
+    const jpg = f?.jpeg ? Buffer.from(f.jpeg, 'base64') : null;
+    res.writeHead(jpg ? 200 : 204, { 'X-Frame': String(f?.n ?? 0), 'Cache-Control': 'no-store', ...(jpg ? { 'Content-Type': 'image/jpeg', 'Content-Length': jpg.length } : {}) });
+    res.end(jpg || undefined);
+    return STREAMED;
+  }, { auto: true });
+  route('POST', '/api/live/:id/beat', ({ who, params, body }) => live.beat(params.id, who, body.active === true));
+  route('POST', '/api/live/:id/control', ({ who, params, body }) => live.control(params.id, who, body.on === true, body.pin));
+  route('POST', '/api/live/:id/input', ({ who, params, body }) => live.input(params.id, who, body.events));
+  route('POST', '/api/live/:id/private', ({ who, params, body }) => live.setPrivate(params.id, who, body.on === true, body.lock === true));
+  route('POST', '/api/live/:id/windows', ({ who, params, body }) => live.windows(params.id, who, body.win));
+  route('POST', '/api/live/:id/mark', ({ who, params, body }) => live.mark(params.id, who, body.area));
+  route('POST', '/api/live/:id/stop', ({ who, params }) => live.close(params.id, who), { auto: true });
   route('GET', '/api/clipboard', ({ who }) => desk.clipboard(who));
   route('PUT', '/api/clipboard', ({ who, body }) => desk.setClipboard(who, body.text));
   route('GET', '/api/inbox', () => desk.inbox());
@@ -267,6 +319,52 @@ export function createApp(cfg, deps = {}) {
   route('GET', '/api/find/where', () => desk.where());
   route('POST', '/api/find/start', ({ who }) => desk.findStart(who));
   route('POST', '/api/find/stop', ({ who }) => desk.findStop(who));
+
+  // ---------- Jarvis, the voice assistant on this laptop ----------
+  route('GET', '/api/jarvis', () => jarvis.state(), { auto: true });
+  route('POST', '/api/jarvis/start', () => jarvis.start(), { act: () => ['Opened Jarvis'] });
+  route('POST', '/api/jarvis/say', async ({ body }) => {
+    const r = await jarvis.say(body.text);
+    live.asked();
+    return r;
+  }, { act: ({ body }) => ['Told Jarvis', String(body.text).slice(0, 120)] });
+  route('POST', '/api/jarvis/stop', () => jarvis.call('POST', '/stop'), { act: () => ['Stopped Jarvis'] });
+  route('POST', '/api/jarvis/carry-on', () => jarvis.call('POST', '/carry-on'), { act: () => ['Jarvis: carry on'] });
+  route('POST', '/api/jarvis/new-chat', () => jarvis.call('POST', '/new-chat'));
+  route('GET', '/api/jarvis/view/:name', ({ params, url }) => {
+    if (!/^[a-z]+$/.test(params.name)) throw httpErr(404, 'Unknown page');
+    return jarvis.call('GET', `/view/${params.name}?${url.searchParams}`);
+  }, { auto: true });
+  // Jarvis checks every action and value against its own list
+  route('POST', '/api/jarvis/do', ({ body }) => {
+    if (body.op === 'task-file') throw httpErr(400, 'Pick the file in Files'); // only through the path checks below
+    return jarvis.call('POST', '/do', { op: body.op, value: body.value });
+  }, { act: ({ body }) => (/^(media-|lyrics-|sync-|open-chat)/.test(body.op) ? null : ['Jarvis', `${body.op}${['string', 'boolean'].includes(typeof body.value) ? `: ${String(body.value).slice(0, 80)}` : ''}`]) });
+  route('POST', '/api/jarvis/file', async ({ body }) => {
+    const { abs } = await files.resolve(body.root, body.path);
+    return jarvis.call('POST', '/do', { op: 'task-file', value: abs });
+  }, { act: ({ body }) => ['Gave Jarvis a file', String(body.path).slice(0, 120)] });
+  route('POST', '/api/jarvis/answer', ({ body }) => jarvis.call('POST', '/answer', { id: body.id, yes: body.yes === true }),
+    { act: ({ body }) => [`Jarvis question: ${body.yes === true ? 'yes' : 'no'}`, String(body.text || '').slice(0, 120)] });
+
+  // ---------- home, today, search ----------
+  // reading `awake` does not talk to Jarvis, so an open Home page never keeps it from going to sleep
+  route('GET', '/api/home', () => ({ jarvis: { awake: jarvis.awake(), canStart: !!jarvis.launcher() }, routines: routines.list() }), { auto: true });
+  route('GET', '/api/today', async () => ({ ...(await daily.today()), settings: daily.settings() }));
+  route('PUT', '/api/today', ({ body }) => daily.set(body), { act: (_c, s) => ['Daily summary', s.on ? s.time : 'off'] });
+  route('GET', '/api/search', ({ url }) => search.find(url.searchParams.get('q')));
+
+  // ---------- routines ----------
+  route('GET', '/api/routines', () => ({ routines: routines.list() }), { auto: true });
+  route('POST', '/api/routines', ({ body }) => routines.save(body), { act: (_c, r) => ['Saved routine', r.name] });
+  route('DELETE', '/api/routines/:id', ({ params }) => routines.remove(params.id), { act: (_c, r) => ['Deleted routine', r.name] });
+  route('POST', '/api/routines/:id/run', ({ params, who }) => routines.start(params.id, who));
+  route('POST', '/api/routines/:id/stop', ({ params }) => routines.stop(params.id), { act: ({ params }) => ['Stopped routine', routines.get(params.id).name] });
+
+  // ---------- photo backup ----------
+  route('GET', '/api/photos', ({ who }) => photos.place(who));
+  route('POST', '/api/photos/check', ({ who, body }) => photos.missing(who, body.files), { auto: true });
+  route('POST', '/api/photos/upload', ({ who, url, req }) => photos.add(who, { name: url.searchParams.get('name'), size: url.searchParams.get('size'), at: url.searchParams.get('at') }, req), { raw: true, auto: true });
 
   // ---------- saved prompt buttons ----------
   route('GET', '/api/prompts', () => ({ prompts: prompts.list() }));
@@ -352,6 +450,7 @@ export function createApp(cfg, deps = {}) {
   route('POST', '/api/share/off', ({ body }) => share.unshare(body.port), { act: ({ body }) => ['Stopped sharing', `port ${body.port}`] });
 
   // ---------- git ----------
+  route('GET', '/api/projects', async () => ({ projects: await files.projects() }));
   route('GET', '/api/git/status', ({ url }) => git.status(...rootPath(url)));
   route('GET', '/api/git/diff', ({ url }) => git.diff(...rootPath(url), url.searchParams.get('file'), { staged: url.searchParams.get('staged') === '1' }));
   route('GET', '/api/git/log', ({ url }) => git.log(...rootPath(url)));
@@ -411,13 +510,13 @@ export function createApp(cfg, deps = {}) {
   }, { lockFree: true });
   route('GET', '/api/security', ({ req }) => ({ ...lock.settings(), myLogin: req.headers['tailscale-user-login'] || null, configUsers: cfg.allowedTailscaleUsers || [] }));
   route('POST', '/api/security/pin', async ({ who, body }) => {
-    if (who.kind === 'device' && lock.enabled() && body.pin != null && !lock.checkPin(body.currentPin)) throw httpErr(401, 'Current PIN is wrong');
+    if (who.kind === 'device' && lock.enabled() && body.pin != null) await checkPin(who, body.currentPin);
     const out = await lock.setPin(body.pin ?? null, body.lockMinutes ?? null);
     if (who.kind === 'device' && body.pin != null) await lock.unlock(who.device.id, body.pin);
     return out;
   }, { act: ({ body }) => [body.pin != null ? 'PIN set' : 'Lock time changed', body.lockMinutes ? `${body.lockMinutes} min` : ''] });
   route('POST', '/api/security/pin/clear', async ({ who, body }) => {
-    if (who.kind === 'device' && !lock.checkPin(body.currentPin)) throw httpErr(401, 'Current PIN is wrong');
+    if (who.kind === 'device') await checkPin(who, body.currentPin);
     return lock.clearPin();
   }, { act: () => ['PIN removed'] });
   route('POST', '/api/security/tailscale', async ({ body }) => {
@@ -428,11 +527,16 @@ export function createApp(cfg, deps = {}) {
   }, { access: 'laptop', act: ({ body }) => [body.only ? 'Only my Tailscale login allowed' : 'Any tailnet device allowed'] });
   route('POST', '/api/security/lock-all', () => (lock.lockAll(), { ok: true }), { access: 'laptop', act: () => ['Locked all devices'] });
   route('POST', '/api/security/notify-actions', async ({ who, body }) => {
-    if (body.on && who.kind === 'device' && lock.enabled() && !lock.checkPin(body.currentPin)) throw httpErr(401, 'Current PIN is wrong');
+    if (body.on && who.kind === 'device' && lock.enabled()) await checkPin(who, body.currentPin);
     return lock.setActionsWhileLocked(body.on);
   }, { act: ({ body }) => [body.on ? 'Notification buttons work while locked' : 'Notification buttons need unlock'] });
   // the panic button works even while this phone is PIN-locked: it only ever takes access away
-  route('POST', '/api/panic', ({ who }) => guard.panic(who), { lockFree: true });
+  route('POST', '/api/panic', ({ who }) => {
+    live.kill();
+    jarvis.call('POST', '/stop').catch(() => {}); // not open is fine
+    routines.halt().catch((e) => console.error('[routines]', e.message));
+    return guard.panic(who);
+  }, { lockFree: true });
 
   // ---------- push ----------
   route('POST', '/api/push/subscribe', async ({ who, body }) => {
@@ -511,7 +615,7 @@ export function createApp(cfg, deps = {}) {
     return null;
   }
 
-  return { handle, auth, files, profiles, status, push, sessions, probe, identity, activity, lock, tasks, share, git, alerts, thumbs, laptopChats, hooks, travel, watch, guard, prompts, desk };
+  return { handle, auth, files, profiles, status, push, sessions, probe, identity, activity, lock, tasks, share, git, alerts, thumbs, laptopChats, hooks, travel, watch, guard, prompts, desk, live, routines, daily, search, photos };
 }
 
 const STREAMED = Symbol('streamed');
@@ -637,12 +741,15 @@ if (isMain) {
     });
     app.alerts.start();
     app.watch.start();
+    app.routines.startClock();
+    app.daily.startClock();
     app.travel.resumeAfterRestart().catch((e) => console.error('[travel] resume', e.message));
   });
   let stopping = false;
   const stop = async () => {
     if (stopping) return;
     stopping = true;
+    app.live.kill();
     await app.sessions.shutdown().catch(() => {});
     await app.tasks.shutdown().catch(() => {});
     process.exit(0);

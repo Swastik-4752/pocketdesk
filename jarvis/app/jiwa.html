@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; object-src 'none'"
+    />
+    <title>Jarvis</title>
+    <link rel="stylesheet" href="jiwa.css" />
+  </head>
+  <body>
+    <aside>
+      <strong
+        ><svg class="brand" viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M1 27 13 4Q16 -1 19 4L31 27 17 21 10 25 16 11 7 27Z" />
+          <circle cx="16" cy="27" r="2" /></svg
+        >Jarvis</strong
+      >
+      <nav>
+        <button data-tab="home" class="selected">
+          <i data-icon="home"></i>Home</button
+        ><button data-tab="tools"><i data-icon="grid"></i>Tools</button
+        ><button data-tab="chatHistory"><i data-icon="message"></i>History</button
+        ><button data-tab="voice"><i data-icon="settings"></i>Settings</button>
+      </nav>
+      <div class="push"></div>
+      <div class="theme">
+        <button data-theme="light">Light</button
+        ><button data-theme="dark">Dark</button
+        ><button data-theme="system">Auto</button>
+      </div>
+      <button id="quit" title="Close the dashboard and the notch, and stop listening">
+        Quit Jarvis
+      </button>
+    </aside>
+    <main>
+      <header>
+        <button data-tab="models" id="model">Local commands</button
+        ><span class="push"></span><span id="hands" hidden>Hands-free</span>
+        <div id="updates">
+          <button
+            id="upgrade"
+            type="button"
+            aria-label="Check for updates"
+            aria-describedby="release"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M12 3v12m-5-5 5 5 5-5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"
+              />
+            </svg>
+          </button>
+          <div id="updateCard">
+            <div class="updatePanel">
+              <div class="updateLine">
+                <b id="release" role="status"></b
+                ><span id="updatePercent"></span>
+              </div>
+              <progress
+                id="updateBar"
+                max="100"
+                aria-label="Update download"
+                hidden
+              ></progress>
+              <div id="updateHint"></div>
+              <label
+                ><input id="daily" type="checkbox" /> Check GitHub daily</label
+              >
+            </div>
+          </div>
+        </div>
+        <span id="privacy">Mic off</span
+        ><button data-op="stop" id="stop">■ Stop <kbd>Esc</kbd></button>
+      </header>
+      <div id="group" hidden>
+        <h1 id="groupTitle"></h1>
+        <div id="subtabs" role="tablist">
+          <button data-tab="voice" data-group="Settings">Voice</button
+          ><button data-tab="control" data-group="Settings">Control</button
+          ><button data-tab="models" data-group="Settings">AI &amp; keys</button
+          ><button data-op="main" data-group="Settings">More…</button
+          ><button data-tab="chatHistory" data-group="History">Chats</button
+          ><button data-tab="memory" data-group="History">Memory</button
+          ><button data-tab="history" data-group="History">Activity</button>
+        </div>
+      </div>
+      <section id="home">
+        <div class="center">
+          <div id="wave"></div>
+          <h1 id="state">What can I do for you?</h1>
+          <p id="hint">Type a command or use the microphone.</p>
+          <form>
+            <input
+              id="prompt"
+              placeholder="Ask Jarvis…"
+              aria-label="Command"
+              maxlength="1500"
+              autocomplete="off"
+            /><button
+              type="button"
+              id="mic"
+              data-op="voice"
+              title="Use microphone"
+            >
+              <i data-icon="mic"></i></button
+            ><button id="send" class="primary" title="Send" aria-label="Send">
+              <i data-icon="arrow"></i>
+            </button>
+          </form>
+          <div class="examples" id="examples">
+            <button data-text="open Spotify">Open Spotify</button
+            ><button data-text="volume 40">Volume 40</button
+            ><button data-text="YouTube par AI tutorials search karo">
+              Search YouTube
+            </button>
+          </div>
+        </div>
+        <div id="pc" data-windows aria-label="This PC">
+          <div class="levels">
+            <label
+              ><i data-icon="sound"></i
+              ><input
+                type="range"
+                id="volume"
+                min="0"
+                max="100"
+                aria-label="Volume"
+              /><output id="volumeText">–</output></label
+            >
+            <label id="brightnessRow"
+              ><i data-icon="sun"></i
+              ><input
+                type="range"
+                id="brightness"
+                min="5"
+                max="100"
+                aria-label="Brightness"
+              /><output id="brightnessText">–</output></label
+            >
+          </div>
+          <div class="switches">
+            <button data-switch="wifi"><i data-icon="wifi"></i>Wi-Fi</button
+            ><button data-switch="bluetooth">
+              <i data-icon="bluetooth"></i>Bluetooth</button
+            ><button data-switch="sound"><i data-icon="sound"></i>Sound</button
+            ><button data-switch="mic"><i data-icon="mic"></i>Mic</button
+            ><button data-switch="dark"><i data-icon="moon"></i>Dark</button
+            ><button data-run="show desktop">
+              <i data-icon="float"></i>Desktop</button
+            ><button data-run="save screenshot">
+              <i data-icon="camera"></i>Screenshot</button
+            ><button data-system="lock"><i data-icon="lock"></i>Lock</button>
+          </div>
+          <div id="stats" role="status">Reading this PC…</div>
+        </div>
+        <footer>
+          <button data-op="bar">Show the notch <kbd id="hotkey"></kbd></button
+          ><button data-tab="history" id="latest">View activity</button>
+        </footer>
+      </section>
+      <section id="voice" hidden>
+        <article data-windows>
+          <h3>On/off key</h3>
+          <p>
+            Press it once and Jarvis listens. Press it again and Jarvis stops listening.
+            If Jarvis is asleep or closed, the key opens it.
+            Other apps don’t get an F key while Jarvis runs. Ctrl keeps working everywhere.
+          </p>
+          <div class="rowActions">
+            <select id="jarvisKey" aria-label="On/off key">
+              <option value="off">No key</option>
+              <option value="Ctrl twice">Left Ctrl, twice quickly</option>
+              <option>F1</option>
+              <option>F2</option>
+              <option>F3</option>
+              <option>F4</option>
+              <option>F5</option>
+              <option>F6</option>
+              <option>F7</option>
+              <option>F8</option>
+              <option>F9</option>
+              <option>F10</option>
+              <option>F11</option>
+              <option>F12</option>
+            </select>
+          </div>
+        </article>
+        <article data-windows>
+          <h3>Sleep mode</h3>
+          <p>
+            When you don’t use Jarvis, it closes itself to free memory and
+            processor time. The on/off key or your phone opens it again in a few
+            seconds. It stays awake while it works or listens, while music
+            plays, and while this window is open.
+          </p>
+          <div class="rowActions">
+            <select id="sleepAfter" aria-label="Sleep when not used for">
+              <option value="0">Never sleep</option>
+              <option value="5">After 5 minutes</option>
+              <option value="10">After 10 minutes</option>
+              <option value="30">After 30 minutes</option>
+              <option value="60">After 1 hour</option>
+            </select>
+            <button data-op="sleepNow">Sleep now</button>
+          </div>
+        </article>
+        <article data-windows>
+          <h3>What you can say</h3>
+          <p>
+            Press the on/off key first, then say it.
+          </p>
+          <dl class="phrases">
+            <dt>Apps</dt>
+            <dd>Open Spotify · Close Chrome · Switch to WhatsApp · Notepad kholo</dd>
+            <dt>Windows</dt>
+            <dd>
+              Close this window · Minimize window · Snap window left · Show open
+              windows · New desktop
+            </dd>
+            <dt>Sound &amp; screen</dt>
+            <dd>
+              Volume 40 · Mute · Brightness up · Dark mode · Turn off the screen
+            </dd>
+            <dt>Music</dt>
+            <dd>Next song · Previous song · Pause music</dd>
+            <dt>System</dt>
+            <dd>
+              Turn off Bluetooth · Lock the screen · Take a screenshot · Battery
+              status · What time is it · Shut down the computer
+            </dd>
+            <dt>Browser</dt>
+            <dd>
+              New tab · Go back · Scroll down · Open Gmail · YouTube search
+            </dd>
+          </dl>
+          <p>
+            Anything else goes to the AI, such as “find flights to Pune”. “Stop”
+            ends the task. Shutting down, restarting and closing everything
+            always ask first.
+          </p>
+        </article>
+        <article data-windows id="studioCard">
+          <h3>Jarvis voice · VoiceStudio</h3>
+          <p id="studioInfo" role="status"></p>
+          <div class="rowActions">
+            <button id="openStudio">Open VoiceStudio</button>
+            <button id="testVoice" class="primary" hidden>Test voice</button>
+          </div>
+        </article>
+        <article>
+          <h3>Replies &amp; sounds</h3>
+          <label
+            ><input type="checkbox" id="liveReplies" /> Play spoken replies in AI
+            voice sessions</label
+          >
+          <label data-windows
+            ><input type="checkbox" id="speak" /> Speak replies to typed
+            commands</label
+          >
+          <label
+            ><input type="checkbox" id="sound" /> Chime when Jarvis starts or stops
+            listening</label
+          >
+          <div class="rowActions" data-windows>
+            <button data-op="dictate">Dictate once</button>
+            <button data-op="voice-settings">Language &amp; voice</button>
+          </div>
+        </article>
+      </section>
+      <section hidden id="control">
+        <article id="taskControls">
+          <h3>Desktop control</h3>
+          <label
+            ><input type="checkbox" id="routine" /> Hands-free: never ask for
+            approval</label
+          >
+          <p id="routineInfo"></p>
+          <label
+            ><input type="checkbox" id="shareControls" /> Precise clicks: share
+            button names with AI</label
+          >
+          <p>
+            Sends the names and positions of the buttons and fields in the active
+            window with each request, so the AI picks the right one. Names can
+            contain private text.
+          </p>
+          <div id="desktopCard">
+            <label
+              ><input type="checkbox" id="shareDesktop" /> Share open window titles
+              with AI</label
+            >
+            <p>
+              Also shares up to 30 minutes of Jarvis actions. Titles can contain
+              private information. Switching this off clears that record.
+            </p>
+          </div>
+        </article>
+        <article id="spaceCard">
+          <label
+            ><input type="checkbox" id="spaceShortcuts" /> Use Space
+            shortcuts</label
+          >
+          <p>
+            Double-tap Space to start or stop Jarvis. A live voice session shares
+            your mic and screen. Tap once to mute or unmute the mic. Screen
+            sharing continues while muted. Space also reaches the active app.
+          </p>
+        </article>
+        <article>
+          <h3>File for the next task</h3>
+          <p id="taskFile" role="status"></p>
+          <div class="rowActions">
+            <button id="chooseFile">Choose file</button>
+            <button id="showFile" hidden>Show in folder</button>
+            <button id="forgetFile" hidden>Clear</button>
+          </div>
+        </article>
+      </section>
+      <section hidden id="models">
+        <article>
+          <small>Current AI</small>
+          <h3 id="provider">Local commands</h3>
+          <p id="detail"></p>
+          <div class="rowActions">
+            <button class="primary" data-op="ai">Choose model</button>
+            <button data-op="key">Add API key</button>
+            <button id="review" data-op="ask">Approvals</button>
+          </div>
+        </article>
+        <article>
+          <h3>Backup AIs</h3>
+          <p>
+            If the main AI fails on a typed request, the next one gets the same
+            request and screen. Voice always uses the main AI.
+          </p>
+          <div class="comboGrid">
+            <label
+              >Main
+              <select id="combo0"></select
+            ></label>
+            <label
+              >Backup 1
+              <select id="combo1"></select
+            ></label>
+            <label
+              >Backup 2
+              <select id="combo2"></select
+            ></label>
+          </div>
+          <div class="rowActions">
+            <button id="saveCombo" class="primary">Save</button>
+            <small id="apiComboStatus" role="status"></small>
+          </div>
+        </article>
+        <article>
+          <h3>Saved keys</h3>
+          <div id="apiList" class="cardList"></div>
+        </article>
+        <article>
+          <h3>Your own server</h3>
+          <p>
+            Any OpenAI-compatible vision server with /models and
+            /chat/completions. Jarvis tests a sample picture first.
+          </p>
+          <div class="rowActions">
+            <button data-op="server">Connect server</button>
+            <button id="copy">Copy Ollama URL</button>
+          </div>
+        </article>
+        <p>
+          AI requests may share the primary display, voice and text with your
+          provider. Check pricing and close sensitive windows first.
+        </p>
+      </section>
+      <section hidden id="tools">
+        <h1>Tools</h1>
+        <p>You can also say these, such as “open project jiwa” or “open Gmail”.</p>
+        <article>
+          <h3>Email</h3>
+          <form id="mailForm" class="toolForm">
+            <input
+              id="mailTo"
+              type="email"
+              placeholder="To"
+              aria-label="To"
+              autocomplete="off"
+            />
+            <input
+              id="mailSubject"
+              placeholder="Subject"
+              aria-label="Subject"
+              maxlength="300"
+              autocomplete="off"
+            />
+            <textarea
+              id="mailBody"
+              placeholder="Message"
+              aria-label="Message"
+              rows="3"
+              maxlength="4000"
+            ></textarea>
+            <div class="rowActions">
+              <button class="primary">Draft in Gmail</button>
+              <button type="button" data-url="https://mail.google.com/">
+                Inbox
+              </button>
+              <small>Opens a filled draft. You press Send.</small>
+            </div>
+          </form>
+        </article>
+        <article>
+          <h3>Chrome &amp; YouTube</h3>
+          <form id="webForm" class="inlineForm">
+            <input
+              id="webText"
+              placeholder="Search or enter a web address"
+              aria-label="Search or web address"
+              maxlength="1500"
+              autocomplete="off"
+            />
+            <button class="primary">Chrome</button>
+            <button type="button" id="youtubeSearch">YouTube</button>
+          </form>
+          <div class="rowActions">
+            <button
+              data-url="https://www.youtube.com/feed/subscriptions"
+            >
+              Subscriptions</button
+            ><button data-url="https://www.youtube.com/feed/history">
+              Watch history</button
+            ><button data-url="https://drive.google.com/">Drive</button
+            ><button data-url="https://calendar.google.com/">Calendar</button>
+          </div>
+        </article>
+        <article>
+          <div class="headRow">
+            <h3>Recent projects</h3>
+            <button id="refreshProjects">Refresh</button>
+          </div>
+          <div id="projectList" class="cardList"></div>
+        </article>
+        <article>
+          <div class="headRow">
+            <h3>GitHub</h3>
+            <button id="refreshGithub">Refresh</button>
+          </div>
+          <div id="githubList" class="cardList"></div>
+        </article>
+      </section>
+      <section hidden id="chatHistory">
+        <div id="chatSide">
+          <button type="button" id="newChat">New chat</button>
+          <input
+            id="chatSearch"
+            type="search"
+            placeholder="Search chats"
+            aria-label="Search chats"
+          />
+          <div id="chatList" role="list"></div>
+          <button type="button" id="clearChatHistory">Delete all chats</button>
+        </div>
+        <div id="chatPane">
+          <div id="chatHead">
+            <b id="chatTitle"></b><span class="push"></span>
+            <button type="button" id="deleteChat">Delete</button>
+          </div>
+          <div id="chatLog" role="log" tabindex="0" aria-label="Messages"></div>
+          <form id="chatForm">
+            <input
+              id="chatPrompt"
+              placeholder="Message Jarvis…"
+              aria-label="Message"
+              maxlength="1500"
+              autocomplete="off"
+            /><button class="primary" title="Send" aria-label="Send">
+              <i data-icon="arrow"></i>
+            </button>
+          </form>
+        </div>
+      </section>
+      <section hidden id="memory">
+        <p>
+          What Jarvis knows about you, in every chat. Say “remember that…” or
+          write it here. It is saved on this computer and shared with your AI
+          service when you ask something.
+        </p>
+        <form id="memForm">
+          <input
+            id="memInput"
+            placeholder="Something Jarvis should remember"
+            aria-label="New memory"
+            maxlength="400"
+            autocomplete="off"
+          />
+          <button type="submit" class="primary">Save</button>
+        </form>
+        <div class="listBar">
+          <span id="memCount"></span><span class="push"></span>
+          <input
+            id="memSearch"
+            type="search"
+            placeholder="Search memory"
+            aria-label="Search memory"
+          />
+        </div>
+        <div id="memList"></div>
+        <button type="button" id="clearMemory" class="quietButton">Forget everything</button>
+      </section>
+      <section hidden id="history">
+        <p>
+          Each request, the steps Jarvis took and how it ended. This list stays
+          on this computer.
+        </p>
+        <div class="listBar">
+          <div id="actFilter" role="group" aria-label="Show">
+            <button type="button" data-show="all" class="selected">All</button
+            ><button type="button" data-show="done">Done</button
+            ><button type="button" data-show="problem">Problems</button>
+          </div>
+          <span class="push"></span>
+          <input
+            id="actSearch"
+            type="search"
+            placeholder="Search activity"
+            aria-label="Search activity"
+          />
+        </div>
+        <div id="feed"></div>
+        <button type="button" id="clear" class="quietButton">Clear activity</button>
+        <button data-op="demo" id="demo" hidden>Test Freefall offline</button>
+        <article id="analyticsCard" hidden>
+          <label
+            ><input
+              type="checkbox"
+              id="analytics"
+              aria-describedby="analyticsInfo"
+            />
+            Share usage with Google Analytics</label
+          >
+          <p id="analyticsInfo">
+            Optional and off by default. Google receives a random identifier,
+            device and network information, version, active time, provider
+            category and feature counts. No commands, recordings, screenshots or
+            keys. Turn this off to stop sharing and clear local analytics data.
+          </p>
+        </article>
+      </section>
+    </main>
+    <div id="toast" hidden role="status"></div>
+    <script src="jiwa-view.js"></script>
+  </body>
+</html>

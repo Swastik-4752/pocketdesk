@@ -17,18 +17,18 @@ const MAX_CLIP = 1024 * 1024;
  * The PIN-gated ones (peek, restart, shutdown) ask for the PIN again even when the phone is unlocked.
  */
 export class Desk {
-  constructor(cfg, { win, lock, files, status, activity, runFn = execP, home = process.env.POCKETDESK_HOME || os.homedir(), now = Date.now }) {
-    Object.assign(this, { cfg, win, lock, files, status, activity, runFn, home, now });
+  constructor(cfg, { win, lock, files, status, activity, checkPin, runFn = execP, home = process.env.POCKETDESK_HOME || os.homedir(), now = Date.now }) {
+    Object.assign(this, { cfg, win, lock, files, status, activity, checkPin, runFn, home, now });
     this.peekGrants = new Map(); // deviceId -> until
     this.soundTimer = null;
     this.pendingPower = null; // { action, at }
   }
 
   // ---------- PIN re-check for the sensitive actions ----------
-  needPin(who, pin) {
+  async needPin(who, pin) {
     if (who?.kind !== 'device' || !this.lock.enabled()) return;
     if (pin == null || pin === '') throw httpErr(401, 'Type your PIN', { needPin: true });
-    if (!this.lock.checkPin(pin)) throw httpErr(401, 'Wrong PIN', { needPin: true });
+    await this.checkPin(who, pin);
   }
 
   // ---------- screen peek ----------
@@ -38,8 +38,8 @@ export class Desk {
     return { pinNeeded: needs && until < this.now(), until: Number.isFinite(until) ? until : null };
   }
 
-  startPeek(who, pin) {
-    this.needPin(who, pin);
+  async startPeek(who, pin) {
+    await this.needPin(who, pin);
     if (who?.kind === 'device') this.peekGrants.set(who.device.id, this.now() + PEEK_GRANT_MS);
     this.activity.log(who, 'Screen peek started');
     return this.peekState(who);
@@ -167,7 +167,7 @@ export class Desk {
       return { ok: true, message: 'Cancelled. The laptop keeps running.' };
     }
     if (action !== 'restart' && action !== 'shutdown') throw httpErr(400, 'Unknown action');
-    this.needPin(who, pin);
+    await this.needPin(who, pin);
     const by = who?.kind === 'device' ? who.device.name : 'the laptop';
     await this.runFn('shutdown.exe', [action === 'restart' ? '/r' : '/s', '/t', String(POWER_DELAY_S), '/c', `PocketDesk: ${action} requested from ${by}`], { windowsHide: true });
     this.pendingPower = { action, at: this.now() + POWER_DELAY_S * 1000 };

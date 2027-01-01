@@ -1,70 +1,67 @@
-# PersonalPC — PocketDesk
+# PocketDesk
 
-Run Claude Code on your laptop and control it from your own phone, even with the lid closed.
-It uses **no** claude.ai Remote Control. Only your paired devices can get in.
+Use your Windows laptop from your own phone: Claude Code, files, a live screen, and the **Jarvis** voice assistant.
+Only your own paired devices can get in, over your private Tailscale network. It uses **no** claude.ai Remote Control.
 
 ```
 Phone (PocketDesk app) ──Tailscale, your private network──► Laptop: PocketDesk (127.0.0.1:8765)
                                                               ├─ Claude Code on the account you pick per session
-                                                              └─ files on the whole C: drive (key/login files blocked)
+                                                              ├─ your files (key and login files are blocked)
+                                                              ├─ the live screen
+                                                              └─ Jarvis, over a private Windows pipe
 ```
 
-## Already done on the laptop
+| Read this | For |
+|---|---|
+| **[SETUP.md](SETUP.md)** | Installing everything, step by step |
+| [HOW-IT-WORKS.md](HOW-IT-WORKS.md) | How the parts fit together, with diagrams, and what they cost in memory |
+| [CHANGES.md](CHANGES.md) | What is new |
+| [jarvis/README.md](jarvis/README.md) | Jarvis itself |
 
-- PocketDesk is installed in `pocketdesk/`, runs at http://127.0.0.1:8765, and starts automatically when you log in (Startup shortcut).
-- **Default account is yotayade@gmail.com** (`main` profile). When you start a session you can pick any signed-in account. That session only runs if Claude really is signed in as the account you picked.
-- Tailscale is installed and connected; the phone is paired.
-- Remote Control in the Claude desktop app is turned off for new sessions.
+| Folder | What is in it |
+|---|---|
+| `pocketdesk/` | The server (`server.js`, `lib/`), the phone page (`public/`), the live screen helper (`live/`) and tests |
+| `jarvis/` | The Jarvis voice assistant (Electron) |
+| `scripts/` | Start, automatic start, Tailscale and lid settings |
 
-## Your steps (about 10 minutes, once)
+## Home and everyday things
 
-**1. Keep running with the lid closed.** Open PowerShell as Administrator and run:
-
-```powershell
-C:\Users\banka\Projects\PersonalPC\scripts\1-lid-keep-running.ps1
-```
-
-This only applies while plugged in. Add `-AlsoOnBattery` if you really want it on battery too. To undo it, run `scripts\undo-lid.ps1`.
-
-**2. Connect Tailscale and share PocketDesk.** In normal PowerShell, run:
-
-```powershell
-C:\Users\banka\Projects\PersonalPC\scripts\3-tailscale.ps1
-```
-
-Sign in with your **personal** account when the browser opens. The script then prints your phone address, which looks like `https://swastik.tailXXXX.ts.net`.
-If Tailscale says HTTPS certificates are off, open the link it prints, click **Enable**, and run the script again.
-
-**3. On your phone:**
-1. Install the **Tailscale** app and sign in with the **same** account.
-2. Open the phone address from step 2 in Chrome or Safari.
-3. On the laptop, open http://127.0.0.1:8765, go to **Setup**, and press **Make pairing code**. Type that code on the phone.
-4. In the browser menu, choose **Add to Home screen**. On iPhone this is Share → Add to Home Screen.
-5. Open the app from the home screen, go to **Laptop**, and press **Turn on notifications**.
-
-**4. Stop Windows Update from restarting the laptop while you're out.** Go to Settings → Windows Update → Advanced options → Active hours, and set them to cover your day.
+- **Home** opens first: battery, memory, Claude and Jarvis at a glance, chats that wait for you, your favourite buttons (**Edit** picks them) and your routines.
+- **Search** looks through file names, chats, projects, saved prompts, routines and actions at once. Words can be parts of names or folders. Windows' own folders and blocked files are left out. The list of names stays in memory for 3 minutes after the last search and is never saved.
+- **Routines** run several steps with one tap or at a set time: ask Jarvis, open a link, run a command, start Claude, notify you, wait, lock or sleep. A routine stops at the first step that fails and tells you. Set times need the laptop on and awake; more than 10 minutes late is skipped. The panic button switches all set times off.
+- **Today** shows Claude's chats, changed files and commits in your git projects, and alerts. The same goes out as one notification each evening (21:00; change it or turn it off on that page).
+- **Photo backup** copies the phone's photos to `Pictures\Phone photos\<phone>\<year-month>`. Nothing is replaced or deleted. Pick the camera folder once; new photos are then copied each time you open PocketDesk, while it is on the screen. The phone may ask for permission again, and Home then shows a **Copy** button. Browsers that cannot open folders (all iPhones) pick the photos by hand; ones already copied are skipped.
+- **Talk to Claude**: the microphone in a chat keeps listening, and a pause of about two seconds sends what you said. Say "stop listening" to end it. **⋯ → Read answers aloud** reads the replies, without the code. Permissions are always answered by tapping, never by voice.
+- **Shortcuts**: hold the PocketDesk icon on the home screen for Live screen, Jarvis, New chat and Search. Icons added before this version may need to be removed and added again.
+- **Look** (Laptop → Look): light, dark or like the phone, six colours, and the order of the tabs. The first tab opens first. Kept per phone.
 
 ## Using it
 
-- **Start long work from PocketDesk, not from the desktop app**, so your phone can follow it. Use the **Claude** tab → **+ New**, pick a folder, and type the task. This works on the laptop too.
+- **Start long work from PocketDesk, not from the desktop app**, so your phone can follow it. Use the **Claude** tab → **New chat**, pick a folder, and type the task. This works on the laptop too.
 - When Claude needs permission, asks a question, or has a plan for you, you get a notification. Answer it on the phone.
 - A session pauses after 20 idle minutes to save memory. Send a message and it continues where it left off.
 - **New session:** pick the folder, the **account**, the **model** (the same list as the desktop app: Default, Opus, Fable, Sonnet, Haiku) and the **effort** (Low → Max).
-- **Usage** tab: each account's 5-hour and weekly limits, with reset times. Checking sends no message, so it uses none of your limit.
-- **From PC** tab (⇄): every Claude Code chat on the laptop (desktop app and terminal, all accounts), newest first. Open one to read the whole chat, then press **📱 Continue this chat on the phone**. Pick the account it continues on: the accounts share one chat history, so PocketDesk can only guess which one ran it. Desktop-app chats ran as yotayade@gmail.com, which PocketDesk has no login for, so they continue on one of your other accounts.
+- **Claude → Usage**: each account's 5-hour and weekly limits, with reset times. Checking sends no message, so it uses none of your limit.
+- **Claude → From PC**: every Claude Code chat on the laptop (desktop app and terminal, all accounts), newest first. Open one to read the whole chat, then press **Continue on this phone**. Pick the account it continues on: the accounts share one chat history, so PocketDesk can only guess which one ran it.
   - **"switch to phone"**: once it's turned on (laptop → Setup → card 4 → **Turn on for all accounts**), typing `switch to phone` (or `move to mobile`, `continue on phone`…) in any laptop chat moves that chat to PocketDesk and buzzes the phone. That message is not sent to Claude. It works in chats started after turning it on. To come back to the laptop, run `/resume` there (or `claude --resume <id>`). Don't type in both places at once.
   - A paused phone session has a **👤 Account** button to continue it on another account.
-- **Files** tab: view, edit, upload and download anywhere on the C: drive (choose **C: drive** at the top). Private keys and Claude login files stay blocked.
-  - **🖼 Photos & videos**: on the Files home there are shortcuts (Pictures, Screenshots, Camera Roll, Videos, Downloads, Desktop), and **🖼 Gallery** opens any folder as a grid, newest first. Tap a photo for full screen; swipe or use ‹ › to move between them. Videos play and seek in the page. Formats the phone can't play (HEIC, AVI, WMV…) show a preview with a download button. Thumbnails are made with ffmpeg and kept in `pocketdesk/data/thumbs` (deleted after 30 days).
-- **Project** tab (or **🛠 Run / Git** in Files): pick a project folder, then:
+- **Files** tab: view, edit, upload and download in the folders set in `config.json`. Private keys and Claude login files stay blocked.
+  - **Files → Photos**: shortcuts (Pictures, Screenshots, Camera Roll, Videos, Downloads, Desktop), and **Add → Show as photos** opens any folder as a grid, newest first. Tap a photo for full screen; swipe or use ‹ › to move between them. Videos play and seek in the page. Formats the phone can't play (HEIC, AVI, WMV…) show a preview with a download button. Thumbnails are made with ffmpeg and kept in `pocketdesk/data/thumbs` (deleted after 30 days).
+- **Files → Projects** (or **Add → Open as a project** in a folder): pick a project, then:
   - **Type a command**: any one-line command, run in that folder in `cmd` or PowerShell (pick at the right). Recent ones are kept as chips. If the command asks something ("Proceed? (y/N)"), type the answer in the box at the bottom of its screen. Each typed command is written to the activity log. To turn typing off, set `"allowCustomCommands": false` in the config.
   - **Run**: buttons for the folder's own `package.json` scripts (`dev`, `test`, `build`…), `npm install`, and any `quickCommands` from the config. The output shows live, and you get a notification when a long command finishes or one fails. **Stop** ends the command and everything it started.
-  - **Open a dev server on the phone**: once `npm run dev` prints its port, press **📱 Open port … on phone**. Tailscale shares it at `https://swastik.tailf52557.ts.net:<port+10000>` (port 3000 becomes 13000), reachable only from your own devices. Sharing ends by itself when the dev server stops.
-  - **Git**: branch, changed files, tap a file for its diff, tick to stage, commit ("staged" or "everything"), pull (fast-forward only), and push (asks first). Discard, reset, stash and force-push are left out on purpose. Folders without their own repo (e.g. `swastik-java`, `PersonalPC`) show an error because your home folder's `.git` is broken.
+  - **Open a dev server on the phone**: once `npm run dev` prints its port, press **📱 Open port … on phone**. Tailscale shares it at `https://<your laptop>.ts.net:<port+10000>` (port 3000 becomes 13000), reachable only from your own devices. Sharing ends by itself when the dev server stops.
+  - **Git**: branch, changed files, tap a file for its diff, tick to stage, commit ("staged" or "everything"), pull (fast-forward only), and push (asks first). Discard, reset, stash and force-push are left out on purpose.
 - **Laptop** tab: battery, temperature, memory, disk, plus lock and sleep buttons. Remember the phone **cannot wake** a sleeping laptop.
-  - **Alerts on the phone**: battery low (default 20%, plus a critical alert at 10%), charger pulled out, too hot (default 90°C), internet back after an outage, laptop woke up / PocketDesk restarted. This laptop's sensor reads about 28°C, a board sensor, so take temperature alerts as rough.
+  - **Alerts on the phone**: battery low (default 20%, plus a critical alert at 10%), charger pulled out, too hot (default 90°C), internet back after an outage, laptop woke up / PocketDesk restarted. Some laptops only have a slow board sensor, so take temperature alerts as rough.
   - **Security**: a **PIN lock**. After the idle time you pick (default 15 min) the phone asks for the PIN. 5 wrong tries block it for 15 minutes; 10 unpair it. The laptop itself never asks.
   - **Activity log**: everything done through PocketDesk (files saved, commands run, commits, pushes, Claude sessions, PIN tries, alerts) with time and device. It is kept in `pocketdesk/data/activity.jsonl`.
+
+## Jarvis tab
+
+Jarvis sleeps when you don't use it. Ask something and it opens by itself in a few seconds. Change this under **More → Settings → Sleep**.
+
+Four pages: **Chat** (talk or type, watch its steps, stop it, answer its questions, see the screen), **Music** (player, lyrics, captions), **Controls** (volume, brightness, Wi-Fi, notch and more) and **More** (web, email drafts, projects, GitHub, news, past chats, memory, activity, settings). API keys are only typed on the laptop. If Jarvis is closed, **Open Jarvis** starts it. PocketDesk reaches Jarvis over a private Windows pipe with a secret made at each start, so nothing new is on the network and pairing, the login check and the PIN lock all apply. The microphone button uses the phone browser's own speech recognition (in Chrome, Google's).
 
 ## Phone remote extras
 
@@ -73,10 +70,24 @@ If Tailscale says HTTPS certificates are off, open the link it prints, click **E
   - A laptop chat (desktop app or terminal) finished.
   - A laptop chat has been sitting on one step for a few minutes. Usually it is waiting for you to approve something on the laptop.
   - A phone session made no progress for a while.
-- **Saved prompts** (⚡): a row of buttons on the Claude tab. Tap one to start a new session with that prompt, in its saved folder if it has one. In an open chat, ⚡ puts the prompt in the message box. Edit them at Claude → Saved prompts → Edit, or press "Save as a button" on the New session screen.
+- **Saved prompts** (lightning button): a row of buttons on the Claude tab. Tap one to start a new session with that prompt, in its saved folder if it has one. In an open chat, the lightning button puts the prompt in the message box. Edit them at Claude → Saved prompts → Edit, or press "Save as a button" on the New session screen.
 - **📷 Photos to Claude:** in a chat or on New session, add up to 4 photos from the camera or gallery. They are shrunk on the phone first, then shown in the chat.
 - **Laptop tab → Control the laptop:**
-  - **See the screen:** a live view only; it never clicks or types. It asks for the PIN, then works for 10 minutes. It shows nothing when the lid is closed with no monitor, or when Windows is locked.
+  - **Live screen:** the laptop's screen as live video, like Chrome Remote Desktop. Press **Control** and type your PIN to use the laptop: tap to click, hold for right-click, hold and slide to drag, two fingers to scroll, pinch to zoom, plus the phone keyboard and shortcut keys. The hand button switches to mouse mode (slide to move the pointer). Quality is under **⋯**: Data saver, Smooth or Sharp. On a slow connection the picture gets lighter while you scroll, so it does not fall behind, and turns sharp again when you stop.
+    - **Touchpad gestures:** three fingers sideways switch apps, up shows all windows, down shows the desktop, a three-finger tap opens search; four fingers sideways change desktop. If the phone keeps three-finger swipes for itself, press **Swipe**: one finger then does the three-finger gestures and two fingers sideways change desktop; a tap still clicks. The full list is under **⋯ → Gestures**.
+    - **Voice:** speak and it is typed on the laptop, in English/Hinglish, Hindi or Marathi. Set phrases press keys ("press enter", "delete that", "copy that"; list under **⋯ → Voice commands**), and "Jarvis, ..." asks Jarvis instead. Buttons for deleting, moving and selecting appear while it listens, and "delete last three words" or "go left two words" work too. The phone browser turns speech into text (in Chrome, Google does).
+    - **Jarvis:** the Jarvis button opens it beside the live picture: ask, watch it work, answer its questions or stop it. The laptop button on the Jarvis tab opens the same view.
+    - **Point:** draw a circle around something. A red box shows it on the laptop and your next question to Jarvis is about it. The box goes away 8 seconds after you ask, or when you close Jarvis without asking.
+    - **Sound:** the laptop's sound on the phone (only with live video). It is silent while the phone's microphone listens.
+    - **Game:** a joystick and buttons that press WASD or arrow keys and move the mouse. Games with anti-cheat may ignore it.
+    - **Private:** the laptop's own screen turns black, its pointer disappears and its keyboard and mouse stop, while the phone goes on as normal. It stays that way, awake, when you leave the live screen. At the laptop, Windows + L locks Windows and ends it. If PocketDesk stops, it locks Windows first.
+      In Private the app-switching gestures open a list of windows on the phone, because Windows' own switcher would show on the laptop. The taskbar works from the phone and stays hidden on the laptop. The Start menu, search and notifications do show there while they are open, at the lowest brightness, because Windows keeps them above every app. The power button also still works. While it is on, `data/live/private.log` keeps counts (taps, pictures, blocked keys), never what was typed.
+    - A locked Windows cannot be shown or unlocked from the phone, so use Private in place of locking.
+    - While a window that runs as administrator (such as Task Manager) is in front, Windows ignores the phone. PocketDesk says so, and the next tap opens a list to choose another window. If it only came up because you closed or minimised the window before it, PocketDesk moves on to the next normal window by itself.
+    - Control needs a PIN (Laptop → Security) and switches off after 10 minutes without a touch. One device can watch at a time. Opening the screen and switching control on or off are in the activity log.
+    - If video cannot connect, it sends quick pictures instead. **Simple pictures** under **⋯** is the old view.
+    - It cannot show or control the Windows lock screen, admin permission pop-ups or apps running as administrator. It shows nothing with the lid closed and no monitor.
+    - The video helper (`pocketdesk/live/`) runs on the Electron that comes with Jarvis (so `jarvis` must be installed), only while the screen is open.
   - **Clipboard:** get what is copied on the laptop (text or a picture), or put text on the laptop clipboard.
   - **Send to laptop:** files and photos go to `Downloads\From phone`. A link can open in the laptop browser, go to the laptop clipboard, be added to `Notes from phone.md`, or be sent to Claude. In any phone app, **Share → PocketDesk** lands on this screen. That needs PocketDesk on the home screen; Chrome may take a day to show it, or you can remove and re-add the app.
   - **Find my laptop:** an alarm at full volume for 1 minute (your volume comes back afterwards), plus its Wi-Fi name, addresses and battery.
@@ -89,7 +100,7 @@ If Tailscale says HTTPS certificates are off, open the link it prints, click **E
 
 ## 🧳 Travel mode (lid closed, in the bag, 30–90 min)
 
-**Laptop** tab → **🧳 Travel mode** (on the phone or the laptop). Claude keeps working while everything else stops making heat.
+**Laptop** tab → **Travel mode** (on the phone or the laptop). Claude keeps working while everything else stops making heat.
 
 - **Before you go (by hand):** press **Fn + Q** until the power-button light is **blue** (Quiet mode: the biggest help). Take the charger out. Turn the keyboard light off with **Fn + Space**. Put the laptop **upright** in the sleeve, not in the pocket against your back, and leave the zip open a little near its back edge. Do this once: Lenovo Vantage → GPU Working Mode → **Hybrid-Auto**.
 - **What it does:**
@@ -113,19 +124,21 @@ If Tailscale says HTTPS certificates are off, open the link it prints, click **E
 - Outside Travel mode, don't put the laptop in a bag while it's running. Leave it at home, plugged in, on a hard surface.
 - To remove a lost phone, go to Setup → Paired devices → Remove on the laptop. It loses access immediately. **Lock all phones now** makes every phone type the PIN again.
 - Setup → **Only allow my own Tailscale login**: devices someone else shares into your tailnet are refused, even with a pairing code.
-- PocketDesk only listens on `127.0.0.1`. The only way in from outside is Tailscale, on your own account.
+- PocketDesk only listens on `127.0.0.1`. While the live screen is open, its encrypted video goes straight to the phone, using only the laptop's Tailscale address. The only way in from outside is Tailscale, on your own account.
 
 ## Settings: `pocketdesk/config.json`
 
 | Key | Meaning |
 |---|---|
-| `allDrives` | `true` = every drive is reachable (on now). Set `false` to limit access to `roots` only |
-| `roots` | Shortcut folders shown first. Add more, e.g. `{ "name": "Desktop", "path": "C:\\Users\\banka\\Desktop\\Cashout" }` |
+| `allDrives` | `true` = every drive is reachable. Set `false` to limit access to `roots` only |
+| `roots` | Shortcut folders shown first. Add more, e.g. `{ "name": "Desktop", "path": "C:\\Users\\you\\Desktop" }` |
 | `deny` | File names that are always blocked |
 | `maxLiveSessions` | How many Claude sessions can run at once |
 | `idleSessionMinutes` | How long before an idle session pauses |
 | `allowPowerActions` | Turns the lock and sleep buttons on or off |
 | `allowedTailscaleUsers` | Optional: only these Tailscale logins, e.g. `["you@gmail.com"]` (or use the switch in Setup) |
+| `jarvisDir` | Only if Jarvis is somewhere else. Without it, the `jarvis` folder next to `pocketdesk` is used |
+| `photosDir` | Where photo backup saves. Default: `Pictures\Phone photos` |
 | `allowCustomCommands` | `false` turns off the **Type a command** box (on by default) |
 | `quickCommands` | Extra fixed buttons for the Project tab, e.g. `[{ "name": "Python tests", "cmd": "python -m pytest" }]`. They run in the chosen folder. Only someone at the laptop can add them |
 
@@ -135,7 +148,9 @@ After changing the config, restart PocketDesk: stop the `node` process running `
 
 ```powershell
 cd pocketdesk
-npm test        # 58 tests (17 in travel.test.js, 13 in features.test.js): path safety, pairing, account checks, sessions, usage, commands, typed commands, git, share, PIN lock, alerts, video ranges, thumbnails, laptop chats, "switch to phone" hook + installer
+npm test        # 90 tests
 ```
+
+Jarvis has its own: `cd jarvis`, `npm ci`, `npm test`.
 
 Logs are in `pocketdesk/logs/`. App data (devices, sessions, push keys) is in `pocketdesk/data/`; don't share that folder.

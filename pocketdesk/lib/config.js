@@ -33,6 +33,9 @@ export function loadConfig(file = process.env.POCKETDESK_CONFIG || path.join(APP
   }
   const cfg = { ...DEFAULTS, ...user };
   cfg.dataDir = path.resolve(process.env.POCKETDESK_DATA || user.dataDir || path.join(APP_DIR, 'data'));
+  // Jarvis comes with PocketDesk, in the folder next to this one; config.json may name another copy
+  const bundled = path.resolve(APP_DIR, '..', 'jarvis');
+  if (cfg.jarvisDir === undefined && fs.existsSync(path.join(bundled, 'package.json'))) cfg.jarvisDir = bundled;
   const listed = (cfg.roots || []).map((r) => ({ name: String(r.name || path.basename(r.path)), path: path.resolve(r.path) }));
   if (cfg.allDrives && process.platform === 'win32') {
     for (const letter of 'CDEFGHIJKLMNOPQRSTUVWXYZ') {

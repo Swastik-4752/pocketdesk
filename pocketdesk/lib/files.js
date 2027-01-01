@@ -84,6 +84,21 @@ export class Files {
     return { path: clean, items, hidden, truncated: dirents.length - hidden > MAX_LIST };
   }
 
+  /** Project folders right inside the shared folders, last changed first. */
+  async projects() {
+    const marks = ['.git', 'package.json', 'pyproject.toml', 'requirements.txt', 'pom.xml', 'build.gradle', 'Cargo.toml', 'go.mod'];
+    const found = await Promise.all(this.cfg.roots.map(async (_r, root) => {
+      const { items } = await this.list(root, '').catch(() => ({ items: [] }));
+      return Promise.all(items.filter((x) => x.dir).slice(0, 300).map(async (d) => {
+        const dir = path.join(this.cfg.roots[root].real, d.name);
+        const stats = await Promise.all([...marks, '.git/index'].map((m) => fsp.stat(path.join(dir, m)).catch(() => null)));
+        if (!stats.some(Boolean)) return null;
+        return { root, path: d.name, name: d.name, git: !!stats[0], at: Math.max(d.mtime, stats.at(-1)?.mtimeMs || 0) };
+      }));
+    }));
+    return found.flat().filter(Boolean).sort((a, b) => b.at - a.at).slice(0, 60);
+  }
+
   async readText(rootId, rel) {
     const { abs, rel: clean } = await this.resolve(rootId, rel);
     const st = await fsp.stat(abs);
